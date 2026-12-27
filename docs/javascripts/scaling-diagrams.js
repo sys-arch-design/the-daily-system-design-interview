@@ -788,11 +788,22 @@
 
   function bindDiagramFrames() {
     document.querySelectorAll("iframe.diagram-frame").forEach(function (frame) {
-      if (frame.dataset.themeBound) return;
-      frame.dataset.themeBound = "1";
-      frame.addEventListener("load", function () {
-        pushThemeToFrames();
-      });
+      if (!frame.dataset.themeBound) {
+        frame.dataset.themeBound = "1";
+        frame.addEventListener("load", function () {
+          pushThemeToFrames();
+          try {
+            if (frame.contentWindow) {
+              frame.contentWindow.postMessage({ type: "request-height" }, "*");
+            }
+          } catch (e) {}
+        });
+      }
+      try {
+        if (frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: "request-height" }, "*");
+        }
+      } catch (e) {}
     });
     pushThemeToFrames();
   }
@@ -801,9 +812,11 @@
     window.__diagramFrameListenersAdded = true;
     window.addEventListener("message", function (e) {
       if (!e.data || e.data.type !== "diagram-height" || !e.data.height) return;
+      var nextH = Math.ceil(Number(e.data.height));
+      if (!nextH || nextH < 100) return;
       document.querySelectorAll("iframe.diagram-frame").forEach(function (frame) {
         if (frame.contentWindow === e.source) {
-          frame.style.height = (Math.ceil(e.data.height) + 8) + "px";
+          frame.style.height = nextH + "px";
         }
       });
     });

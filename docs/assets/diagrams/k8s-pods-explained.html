@@ -331,6 +331,6 @@
     renderAll();
   </script>
 
-<script>(function(){function report(){try{var h=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);if(h>100&&window.parent&&window.parent!==window){window.parent.postMessage({type:'diagram-height',height:h,src:location.pathname},'*');}}catch(e){}}window.addEventListener('load',report);window.addEventListener('resize',report);if(typeof ResizeObserver==='function'){var ro=new ResizeObserver(report);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);}setTimeout(report,150);setTimeout(report,600);})();</script>
+<script>(function(){var last=0;function report(force){try{var box=document.querySelector('.widget-container');var h=box?Math.ceil(box.getBoundingClientRect().height):Math.ceil(document.body.offsetHeight);if(h>100&&(force||Math.abs(h-last)>1)&&window.parent&&window.parent!==window){last=h;window.parent.postMessage({type:'diagram-height',height:h},'*');}}catch(e){}}window.addEventListener('load',function(){report(true);});window.addEventListener('resize',function(){report(false);});window.addEventListener('message',function(e){if(e.data&&e.data.type==='request-height')report(true);});var box=document.querySelector('.widget-container');if(box&&typeof ResizeObserver==='function'){new ResizeObserver(function(){report(false);}).observe(box);}setTimeout(function(){report(true);},120);setTimeout(function(){report(true);},500);})();</script>
 </body>
 </html>
