@@ -15,4 +15,3 @@ A structured, growing handbook of real-world system design questions, trade-offs
 ## 10K → 100M Platform Blueprint
 
 Start with the [5-Stage Evolution Overview](platform-10k-to-100m/overview.md), review the [Capacity Estimation Model](platform-10k-to-100m/capacity-model.md), and inspect every stage from [10K users](platform-10k-to-100m/stages/stage-1-10k.md) up to [100M multi-region cells](platform-10k-to-100m/stages/stage-5-100m.md).
-
