@@ -30,6 +30,9 @@ theme:
 extra_css:
   - stylesheets/extra.css
 
+extra_javascript:
+  - javascripts/scaling-diagrams.js
+
 markdown_extensions:
   - admonition
   - tables

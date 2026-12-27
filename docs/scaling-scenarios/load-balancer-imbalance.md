@@ -3,6 +3,8 @@
 **Question:** You have four application instances behind a load balancer, but one instance consistently receives more traffic. How would you investigate and fix the imbalance?
 {: .question-text }
 
+<div class="sim-card" data-sim="lb-imbalance-sim"></div>
+
 ## First Check
 
 Compare the **load balancer's per-target metrics** against each **instance's local access logs**. That single check tells you whether the load balancer is routing traffic unevenly or whether clients are bypassing the load balancer altogether.

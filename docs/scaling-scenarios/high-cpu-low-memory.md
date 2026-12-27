@@ -3,6 +3,8 @@
 **Question:** Your application server has 90% CPU utilization, but only 30% memory usage. Would you scale vertically or horizontally? What additional measurements would influence your decision?
 {: .question-text }
 
+<div class="sim-card" data-sim="cpu-mem-sim"></div>
+
 ## Short Answer
 
 **Scale horizontally** as the default choice—ideally using **compute-optimized instances**—once you confirm the CPU load comes from legitimate traffic rather than a code bug. Because memory is only at 30%, your current servers are over-provisioned on RAM relative to CPU. Adding smaller, compute-heavy nodes behind a load balancer fixes the CPU bottleneck, avoids paying for idle memory, and adds fault tolerance.

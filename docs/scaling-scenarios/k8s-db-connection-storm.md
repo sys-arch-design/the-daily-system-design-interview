@@ -3,6 +3,8 @@
 **Question:** Your application scales from 5 to 50 Kubernetes pods during a traffic spike, but database connections increase dramatically and the database becomes unavailable. How would you redesign the scaling strategy?
 {: .question-text }
 
+<div class="sim-card" data-sim="k8s-db-sim"></div>
+
 ## Root Cause
 
 Scaling stateless pods from 5 to 50 multiplies open database connections by 10×—for example, 20 connections per pod jumps from **100 to 1,000 connections** in seconds, exhausting database memory, CPU, and `max_connections`.

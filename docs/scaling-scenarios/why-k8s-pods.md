@@ -3,6 +3,8 @@
 **Question:** Why are Kubernetes Pods used for applications?
 {: .question-text }
 
+<div class="sim-card" data-sim="k8s-pod-sim"></div>
+
 ## Short Answer
 
 A **Pod** is Kubernetes' smallest deployable unit—a consistent wrapper around one or more containers that provides shared networking, shared storage, scaling, and automatic recovery.

@@ -3,6 +3,8 @@
 **Question:** Your system experiences predictable traffic peaks during business hours and unpredictable spikes during promotions. How would you combine vertical scaling, horizontal autoscaling, and capacity planning?
 {: .question-text }
 
+<div class="sim-card" data-sim="hybrid-scale-sim"></div>
+
 ## Layered Defense Summary
 
 | Lever | Primary Role | Cadence | Best Applied To |
