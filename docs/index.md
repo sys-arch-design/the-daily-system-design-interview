@@ -16,8 +16,3 @@ A structured, growing handbook of real-world system design questions, trade-offs
 
 Start with the [5-Stage Evolution Overview](platform-10k-to-100m/overview.md), review the [Capacity Estimation Model](platform-10k-to-100m/capacity-model.md), and inspect every stage from [10K users](platform-10k-to-100m/stages/stage-1-10k.md) up to [100M multi-region cells](platform-10k-to-100m/stages/stage-5-100m.md).
 
-## How to Add More Docs
-
-1. Create a Markdown page inside the appropriate folder under `docs/` (or add a new topic folder).
-2. Add a single entry under `nav:` in `mkdocs.yml`.
-3. Run `mkdocs build --strict` locally or open a PR to validate links automatically.
