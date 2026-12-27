@@ -1,6 +1,7 @@
 # High CPU (90%) with Low Memory (30%)
 
 **Question:** Your application server has 90% CPU utilization, but only 30% memory usage. Would you scale vertically or horizontally? What additional measurements would influence your decision?
+{: .question-text }
 
 ## Short Answer
 

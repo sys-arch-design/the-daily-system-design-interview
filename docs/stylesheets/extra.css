@@ -1,0 +1,7 @@
+.question-text {
+  color: #d32f2f;
+}
+
+[data-md-color-scheme="slate"] .question-text {
+  color: #ff6b6b;
+}

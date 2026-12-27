@@ -1,6 +1,7 @@
 # Why Kubernetes Uses Pods for Applications
 
 **Question:** Why are Kubernetes Pods used for applications?
+{: .question-text }
 
 ## Short Answer
 
