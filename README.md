@@ -1,22 +1,18 @@
-# Platform Scaling Architecture (MkDocs)
+# The Daily System Design Interview
 
-Ready-to-publish MkDocs project documenting a five-stage platform architecture evolution from **10,000 to 100 million users** without overprovisioning.
+A scalable **MkDocs Material** knowledge base covering practical system design interview questions, Kubernetes and database scaling scenarios, and an end-to-end 5-stage platform evolution blueprint from **10,000 to 100 million users**.
 
-## Quick Start
+## Local Preview
 
 ```bash
 pip install -r requirements.txt
 mkdocs serve
 ```
 
-Open `http://127.0.0.1:8000` in your browser to preview the documentation site.
+Open `http://127.0.0.1:8000` to browse locally.
 
-## Build & Deploy
+## Adding New Questions
 
-```bash
-# Build static HTML into ./site/
-mkdocs build
-
-# Deploy to GitHub Pages
-mkdocs gh-deploy
-```
+1. Add a new Markdown file under the matching topic folder inside `docs/` (for example, `docs/scaling-scenarios/cache-stampede.md`).
+2. Add **one line** under `nav:` in `mkdocs.yml`.
+3. Validate and push to `main` — GitHub Actions builds and deploys automatically.

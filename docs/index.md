@@ -1,24 +1,23 @@
-# Scaling from 10,000 to 100 Million Users
+# The Daily System Design Interview
 
-Do not build a 100-million-user topology on Day 1. Design for **10× your current workload**, enforce stateless seams from launch, and unlock each architectural tier only when live telemetry crosses predefined saturation thresholds.
+A structured, growing handbook of real-world system design questions, trade-offs, and production architecture patterns.
 
-!!! info "Baseline Assumptions"
-    All capacity figures across this documentation follow a standard consumer-platform baseline: **20% DAU**, **20 API calls per DAU per day**, a **3× peak-to-average multiplier**, an **80:20 read-to-write split**, and **25 KB of persisted data per DAU per day** (2× replication).
+## Scaling Scenarios (Q&A Series)
 
-## Architecture Evolution Overview
+| # | Question | Core Takeaway |
+| :-: | :--- | :--- |
+| 1 | [90% CPU / 30% Memory: Vertical or Horizontal?](scaling-scenarios/high-cpu-low-memory.md) | Scale horizontally with compute-optimized nodes after ruling out code bugs and single-core locks. |
+| 2 | [1 of 4 Instances Gets More Traffic](scaling-scenarios/load-balancer-imbalance.md) | Compare LB metrics vs. access logs; look for sticky sessions, L4 long-lived pipes, or uneven AZ splits. |
+| 3 | [5 → 50 K8s Pods Crash the Database](scaling-scenarios/k8s-db-connection-storm.md) | Decouple pods from DB connections with a transaction-mode pooler, HPA caps, caching, and queues. |
+| 4 | [Why Use Kubernetes Pods for Applications?](scaling-scenarios/why-k8s-pods.md) | Pods wrap containers with shared networking/storage, enabling scaling, self-healing, and rolling updates. |
+| 5 | [Business-Hour Peaks + Promo Spikes](scaling-scenarios/hybrid-scaling-strategy.md) | Layer capacity planning, vertical right-sizing, scheduled pre-warming, and reactive HPA. |
 
-![Five-stage platform architecture evolution schematic](assets/five-stage-evolution.png)
+## 10K → 100M Platform Blueprint
 
-## Five Workload Tiers at a Glance
+Start with the [5-Stage Evolution Overview](platform-10k-to-100m/overview.md), review the [Capacity Estimation Model](platform-10k-to-100m/capacity-model.md), and inspect every stage from [10K users](platform-10k-to-100m/stages/stage-1-10k.md) up to [100M multi-region cells](platform-10k-to-100m/stages/stage-5-100m.md).
 
-| Workload Tier | Registered Users | DAU (20%) | Peak QPS (3×) | Read / Write QPS | Annual Storage (2× Rep) | Primary Architecture Pattern |
-| :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| [Stage 1 · Launch](stages/stage-1-10k.md) | 10,000 | 2,000 | ~12 req/s | 10 / 2 | ~36 GB | Modular monolith + managed primary DB |
-| [Stage 2 · Traction](stages/stage-2-100k.md) | 100,000 | 20,000 | ~120 req/s | 96 / 24 | ~365 GB | L7 LB + stateless pods + Redis + Read Replica |
-| [Stage 3 · Growth](stages/stage-3-1m.md) | 1,000,000 | 200,000 | ~1,200 req/s | 960 / 240 | ~3.6 TB | CDN + DB Connection Pooler + Async Write Queue |
-| [Stage 4 · Scale](stages/stage-4-10m.md) | 10,000,000 | 2,000,000 | ~12,000 req/s | 9.6K / 2.4K | ~36 TB | Horizontal DB sharding + domain services + OLAP offload |
-| [Stage 5 · Global](stages/stage-5-100m.md) | 100,000,000 | 20,000,000 | ~120,000 req/s | 96K / 24K | ~365 TB | Multi-region cellular stacks + GeoDNS + async replication |
+## How to Add More Docs
 
-## Core Rule
-
-> Start building the next architectural tier when growth forecasts show you will hit a threshold within **2× the engineering lead time** needed to ship it.
+1. Create a Markdown page inside the appropriate folder under `docs/` (or add a new topic folder).
+2. Add a single entry under `nav:` in `mkdocs.yml`.
+3. Run `mkdocs build --strict` locally or open a PR to validate links automatically.
