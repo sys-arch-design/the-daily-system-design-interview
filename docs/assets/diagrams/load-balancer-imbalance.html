@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="stylesheet" href="lumi-runtime.css">
+<meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Load Balancer Traffic Imbalance</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-l); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-neutral { fill: var(--surface-dim); stroke: none; transition: fill 0.2s ease, stroke 0.2s ease; }
+    .node-focal { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.25; transition: fill 0.2s ease, stroke 0.2s ease; }
+    .node-hot { fill: var(--error-container); stroke: var(--error); stroke-width: 1.4; transition: fill 0.2s ease, stroke 0.2s ease; }
+    .node-ok { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.25; transition: fill 0.2s ease, stroke 0.2s ease; }
+    .edge-base { fill: none; stroke: var(--on-surface); stroke-opacity: 0.35; stroke-width: 1.3; stroke-linecap: round; stroke-dasharray: 0 4; marker-end: url(#lumi-caret); transition: stroke 0.2s ease, stroke-opacity 0.2s ease, stroke-width 0.2s ease; }
+    .edge-hot { fill: none; stroke: var(--error); stroke-opacity: 0.9; stroke-width: 2; stroke-linecap: round; marker-end: url(#lumi-caret-hot); }
+    .edge-active { fill: none; stroke: var(--primary); stroke-opacity: 0.85; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 0 4; marker-end: url(#lumi-caret-accent); }
+    .zone-divider { fill: none; stroke: var(--outline); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.6; }
+    .meter-track { fill: var(--surface-container-high); stroke: none; }
+    .meter-fill { fill: var(--primary); stroke: none; transition: width 0.3s ease, fill 0.2s ease; }
+    .meter-fill.is-hot { fill: var(--error); }
+    .meter-fill.is-ok { fill: var(--positive); }
+    .explain-card { display: flex; flex-direction: column; gap: 6px; }
+    .explain-row { font-size: 13px; line-height: 1.45; color: var(--on-surface-variant); }
+    .explain-label { color: var(--on-surface); font-weight: 600; }
+    .tabular { font-variant-numeric: tabular-nums; }
+  </style>
+<script id="lumi-theme-sync">
+(function() {
+  function syncBody() {
+    var dt = document.documentElement.getAttribute('data-theme');
+    if (document.body && (dt === 'dark' || dt === 'light')) {
+      document.body.classList.toggle('dark-mode', dt === 'dark');
+    }
+  }
+  function applyTheme(theme) {
+    if (theme !== 'dark' && theme !== 'light') return;
+    document.documentElement.setAttribute('data-theme', theme);
+    syncBody();
+  }
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(syncBody).observe(document.documentElement, {
+      attributes: true, attributeFilter: ['data-theme']
+    });
+  }
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('DOMContentLoaded', syncBody);
+  }
+  try {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq) {
+      if (!document.documentElement.hasAttribute('data-theme')) {
+        applyTheme(mq.matches ? 'dark' : 'light');
+      } else {
+        syncBody();
+      }
+      if (mq.addEventListener) {
+        mq.addEventListener('change', function(e) {
+          applyTheme(e.matches ? 'dark' : 'light');
+        });
+      }
+    }
+  } catch (e) {}
+  window.addEventListener('message', function(e) {
+    if (e.data && (e.data.type === 'set-theme' || e.data.type === 'APPLY_THEME') && e.data.theme) {
+      applyTheme(e.data.theme);
+    }
+  });
+})();
+</script>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="toolbar">
+      <div class="chip-row" role="group" aria-label="Traffic scenario">
+        <button type="button" class="lumi-chip is-active" data-mode="sticky" aria-pressed="true">Sticky Sessions</button>
+        <button type="button" class="lumi-chip" data-mode="l4" aria-pressed="false">Long-Lived L4</button>
+        <button type="button" class="lumi-chip" data-mode="az" aria-pressed="false">Uneven AZ Split</button>
+        <button type="button" class="lumi-chip" data-mode="balanced" aria-pressed="false">Balanced (Fixed)</button>
+      </div>
+      <button type="button" id="btn-pause" class="lumi-btn lumi-btn--tonal lumi-btn--small">Pause</button>
+    </div>
+
+    <div class="stage-wrap">
+      <svg id="diagram" class="stage-svg" viewBox="0 0 560 304" role="img" aria-label="Load balancer routing traffic to four application servers">
+        <defs>
+          <marker id="lumi-caret" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-opacity="0.55" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="lumi-caret-hot" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--error)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="lumi-caret-accent" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <path id="in-0" class="edge-base" d="M 124 62 C 150 62, 152 138, 174 144"/>
+        <path id="in-1" class="edge-base" d="M 124 152 L 174 152"/>
+        <path id="in-2" class="edge-base" d="M 124 242 C 150 242, 152 166, 174 160"/>
+
+        <path id="out-0" class="edge-base" d="M 320 138 C 344 132, 344 42, 368 42"/>
+        <path id="out-1" class="edge-base" d="M 320 148 C 344 144, 344 114, 368 114"/>
+        <path id="out-2" class="edge-base" d="M 320 156 C 344 160, 344 186, 368 186"/>
+        <path id="out-3" class="edge-base" d="M 320 166 C 344 172, 344 258, 368 258"/>
+
+        <line id="az-line" class="zone-divider" x1="364" y1="78" x2="548" y2="78" style="display: none;"/>
+        <text id="az-label-a" x="544" y="25" text-anchor="end" font-size="12" font-weight="400" fill="var(--on-surface-variant)" style="display: none;">Zone A (50%)</text>
+        <text id="az-label-b" x="544" y="97" text-anchor="end" font-size="12" font-weight="400" fill="var(--on-surface-variant)" style="display: none;">Zone B (50%)</text>
+
+        <rect id="cli-rect-0" class="node-neutral" x="12" y="34" width="104" height="56" rx="18"/>
+        <text id="cli-title-0" x="64" y="54" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Office NAT</text>
+        <text id="cli-sub-0" x="64" y="73" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Heavy traffic</text>
+
+        <rect id="cli-rect-1" class="node-neutral" x="12" y="124" width="104" height="56" rx="18"/>
+        <text id="cli-title-1" x="64" y="144" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">User B</text>
+        <text id="cli-sub-1" x="64" y="163" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Normal</text>
+
+        <rect id="cli-rect-2" class="node-neutral" x="12" y="214" width="104" height="56" rx="18"/>
+        <text id="cli-title-2" x="64" y="234" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">User C</text>
+        <text id="cli-sub-2" x="64" y="253" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Normal</text>
+
+        <rect id="lb-rect" class="node-focal" x="182" y="112" width="130" height="80" rx="40"/>
+        <text x="247" y="142" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Load Balancer</text>
+        <text id="lb-sub" x="247" y="163" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Sticky cookie</text>
+
+        <g id="srv-0">
+          <rect id="srv-rect-0" class="node-hot" x="376" y="14" width="172" height="56" rx="18"/>
+          <text x="392" y="34" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Server 1</text>
+          <text id="srv-pct-0" class="tabular" x="532" y="34" text-anchor="end" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">70%</text>
+          <rect class="meter-track" x="392" y="50" width="140" height="6" rx="3"/>
+          <rect id="srv-bar-0" class="meter-fill is-hot" x="392" y="50" width="98" height="6" rx="3"/>
+        </g>
+
+        <g id="srv-1">
+          <rect id="srv-rect-1" class="node-neutral" x="376" y="86" width="172" height="56" rx="18"/>
+          <text x="392" y="106" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Server 2</text>
+          <text id="srv-pct-1" class="tabular" x="532" y="106" text-anchor="end" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface-variant)">10%</text>
+          <rect class="meter-track" x="392" y="122" width="140" height="6" rx="3"/>
+          <rect id="srv-bar-1" class="meter-fill" x="392" y="122" width="14" height="6" rx="3"/>
+        </g>
+
+        <g id="srv-2">
+          <rect id="srv-rect-2" class="node-neutral" x="376" y="158" width="172" height="56" rx="18"/>
+          <text x="392" y="178" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Server 3</text>
+          <text id="srv-pct-2" class="tabular" x="532" y="178" text-anchor="end" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface-variant)">10%</text>
+          <rect class="meter-track" x="392" y="194" width="140" height="6" rx="3"/>
+          <rect id="srv-bar-2" class="meter-fill" x="392" y="194" width="14" height="6" rx="3"/>
+        </g>
+
+        <g id="srv-3">
+          <rect id="srv-rect-3" class="node-neutral" x="376" y="230" width="172" height="56" rx="18"/>
+          <text x="392" y="250" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Server 4</text>
+          <text id="srv-pct-3" class="tabular" x="532" y="250" text-anchor="end" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface-variant)">10%</text>
+          <rect class="meter-track" x="392" y="266" width="140" height="6" rx="3"/>
+          <rect id="srv-bar-3" class="meter-fill" x="392" y="266" width="14" height="6" rx="3"/>
+        </g>
+
+        <g id="packet-layer"></g>
+      </svg>
+    </div>
+
+    <div class="lumi-summary-card explain-card" id="explain-box">
+      <div class="lumi-body-m-emphasized" id="exp-title">Sticky Sessions Pin Heavy Clients</div>
+      <div class="explain-row"><span class="explain-label">Why it happens: </span><span id="exp-why"></span></div>
+      <div class="explain-row"><span class="explain-label">How to fix it: </span><span id="exp-fix"></span></div>
+    </div>
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      sticky: {
+        title: 'Sticky Sessions Pin Heavy Clients',
+        lbSub: 'Sticky IP / cookie',
+        clients: [['Office NAT', 'Heavy traffic'], ['User B', 'Normal'], ['User C', 'Normal']],
+        shares: [70, 10, 10, 10],
+        hotIdx: 0,
+        showAz: false,
+        why: 'Session affinity locks a user or shared office IP to one server. When that client sends bursts of requests, Server 1 takes the entire spike while Servers 2–4 stay quiet.',
+        fix: 'Store sessions in a shared cache like Redis and turn off sticky sessions so every request can go to any server.'
+      },
+      l4: {
+        title: 'Long-Lived Connections on an L4 Load Balancer',
+        lbSub: 'L4 TCP routing',
+        clients: [['API Client', '1 HTTP/2 pipe'], ['User B', '1 TCP pipe'], ['User C', '1 TCP pipe']],
+        shares: [64, 12, 12, 12],
+        hotIdx: 0,
+        showAz: false,
+        why: 'An L4 load balancer only balances new TCP connections. A busy HTTP/2 or gRPC client reuses one open pipe to Server 1 for thousands of requests.',
+        fix: 'Switch to an L7 load balancer that balances individual requests, or set a max connection age so clients reconnect.'
+      },
+      az: {
+        title: 'Uneven Availability Zone (AZ) Split',
+        lbSub: 'Cross-zone off',
+        clients: [['Zone A Users', '50% traffic'], ['Zone B Users', '25% traffic'], ['Zone B Users', '25% traffic']],
+        shares: [50, 17, 17, 16],
+        hotIdx: 0,
+        showAz: true,
+        why: 'With cross-zone load balancing disabled, Zone A and Zone B each get 50% of traffic. Because Server 1 is alone in Zone A, it handles 3x the load of each Zone B server.',
+        fix: 'Turn on cross-zone load balancing or place two servers in Zone A and two servers in Zone B.'
+      },
+      balanced: {
+        title: 'Evenly Balanced Traffic',
+        lbSub: 'L7 least-requests',
+        clients: [['Client A', 'Normal'], ['Client B', 'Normal'], ['Client C', 'Normal']],
+        shares: [25, 25, 25, 25],
+        hotIdx: -1,
+        showAz: false,
+        why: 'Without sticky pinning or L4 connection lock-in, an L7 load balancer routes each request to the least-busy healthy server.',
+        fix: 'All four instances share the load evenly at 25% each, keeping latency low and headroom high.'
+      }
+    };
+
+    let activeMode = 'sticky';
+    let paused = false;
+    const packets = [];
+    const packetLayer = document.getElementById('packet-layer');
+    const inPaths = [0, 1, 2].map(i => document.getElementById('in-' + i));
+    const outPaths = [0, 1, 2, 3].map(i => document.getElementById('out-' + i));
+
+    function applyScenario() {
+      const sc = SCENARIOS[activeMode] || SCENARIOS.sticky;
+      document.querySelectorAll('.lumi-chip').forEach(btn => {
+        const on = btn.dataset.mode === activeMode;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.getElementById('btn-pause').textContent = paused ? 'Resume' : 'Pause';
+      document.getElementById('lb-sub').textContent = sc.lbSub;
+      document.getElementById('exp-title').textContent = sc.title;
+      document.getElementById('exp-why').textContent = sc.why;
+      document.getElementById('exp-fix').textContent = sc.fix;
+
+      sc.clients.forEach(([t, s], i) => {
+        document.getElementById('cli-title-' + i).textContent = t;
+        document.getElementById('cli-sub-' + i).textContent = s;
+        const hotCli = sc.hotIdx === 0 && i === 0;
+        document.getElementById('cli-rect-' + i).setAttribute('class', hotCli ? 'node-hot' : 'node-neutral');
+        inPaths[i].setAttribute('class', hotCli ? 'edge-hot' : (sc.hotIdx === -1 ? 'edge-active' : 'edge-base'));
+      });
+
+      const showAz = sc.showAz ? '' : 'none';
+      document.getElementById('az-line').style.display = showAz;
+      document.getElementById('az-label-a').style.display = showAz;
+      document.getElementById('az-label-b').style.display = showAz;
+
+      sc.shares.forEach((pct, i) => {
+        const isHot = i === sc.hotIdx;
+        const isBalanced = sc.hotIdx === -1;
+        document.getElementById('srv-rect-' + i).setAttribute('class', isHot ? 'node-hot' : (isBalanced ? 'node-ok' : 'node-neutral'));
+        const pctEl = document.getElementById('srv-pct-' + i);
+        pctEl.textContent = pct + '%';
+        pctEl.setAttribute('fill', isHot || isBalanced ? 'var(--on-surface)' : 'var(--on-surface-variant)');
+        const bar = document.getElementById('srv-bar-' + i);
+        bar.setAttribute('width', String(Math.round((pct / 100) * 140)));
+        bar.setAttribute('class', isHot ? 'meter-fill is-hot' : (isBalanced ? 'meter-fill is-ok' : 'meter-fill'));
+        outPaths[i].setAttribute('class', isHot ? 'edge-hot' : (isBalanced ? 'edge-active' : 'edge-base'));
+      });
+    }
+
+    function pickWeightedServer(shares) {
+      let r = Math.random() * 100;
+      for (let i = 0; i < shares.length; i++) {
+        r -= shares[i];
+        if (r <= 0) return i;
+      }
+      return 0;
+    }
+
+    function spawnPacket() {
+      const svgNS = document.querySelector('svg').namespaceURI;
+      const sc = SCENARIOS[activeMode] || SCENARIOS.sticky;
+      const srvIdx = pickWeightedServer(sc.shares);
+      const cliIdx = (sc.hotIdx === 0 && srvIdx === 0) ? 0 : (srvIdx === 0 ? 0 : (srvIdx % 2 === 1 ? 1 : 2));
+      const isHot = srvIdx === sc.hotIdx;
+      const dot = document.createElementNS(svgNS, 'circle');
+      dot.setAttribute('r', isHot ? '4.5' : '3.6');
+      dot.setAttribute('fill', isHot ? 'var(--error)' : (sc.hotIdx === -1 ? 'var(--positive)' : 'var(--primary)'));
+      packetLayer.appendChild(dot);
+      packets.push({ el: dot, stage: 0, t: 0, cliIdx, srvIdx, speed: 0.015 + Math.random() * 0.005 });
+    }
+
+    let lastSpawn = 0;
+    function tick(now) {
+      if (!paused) {
+        if (now - lastSpawn > 240 && packets.length < 18) {
+          spawnPacket();
+          lastSpawn = now;
+        }
+        for (let i = packets.length - 1; i >= 0; i--) {
+          const p = packets[i];
+          p.t += p.speed;
+          if (p.t >= 1) {
+            if (p.stage === 0) {
+              p.stage = 1;
+              p.t = 0;
+            } else {
+              p.el.remove();
+              packets.splice(i, 1);
+              continue;
+            }
+          }
+          const path = p.stage === 0 ? inPaths[p.cliIdx] : outPaths[p.srvIdx];
+          const len = path.getTotalLength();
+          const pt = path.getPointAtLength(p.t * len);
+          p.el.setAttribute('cx', pt.x.toFixed(1));
+          p.el.setAttribute('cy', pt.y.toFixed(1));
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    document.querySelectorAll('.lumi-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (Object.prototype.hasOwnProperty.call(SCENARIOS, btn.dataset.mode)) {
+          activeMode = btn.dataset.mode;
+          packets.splice(0).forEach(p => p.el.remove());
+          applyScenario();
+        }
+      });
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      paused = !paused;
+      applyScenario();
+    });
+
+    applyScenario();
+    requestAnimationFrame(tick);
+  </script>
+
+<script>(function(){function report(){try{var h=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);if(h>100&&window.parent&&window.parent!==window){window.parent.postMessage({type:'diagram-height',height:h,src:location.pathname},'*');}}catch(e){}}window.addEventListener('load',report);window.addEventListener('resize',report);if(typeof ResizeObserver==='function'){var ro=new ResizeObserver(report);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);}setTimeout(report,150);setTimeout(report,600);})();</script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="stylesheet" href="lumi-runtime.css">
+<meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>24-Hour Live Scaling Simulator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+    .top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .control-deck { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; background: var(--surface-bright); border-radius: var(--r-m); }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-l); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .axis-line { fill: none; stroke: var(--outline); stroke-width: 1.1; }
+    .traffic-line { fill: none; stroke: var(--on-surface); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .traffic-area { fill: var(--primary); fill-opacity: 0.1; stroke: none; }
+    .cursor-line { fill: none; stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 3 3; }
+    .panel-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; }
+    .panel-hot { fill: var(--error-container); stroke: var(--error); stroke-width: 1.4; }
+    .pod-base { fill: var(--surface-container-high); stroke: var(--chart-2); stroke-width: 1.25; }
+    .pod-sched { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.25; }
+    .pod-hpa { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.25; }
+    .pod-vert { fill: var(--accent-container); stroke: var(--chart-9); stroke-width: 1.4; }
+    .pod-restarting { fill: var(--surface-container-high); stroke: var(--chart-8); stroke-width: 1.5; stroke-dasharray: 4 3; }
+    .pod-hot { fill: var(--error-container); stroke: var(--error); stroke-width: 1.4; }
+    .edge-arrow { fill: none; stroke: var(--on-surface); stroke-opacity: 0.55; stroke-width: 1.3; stroke-linecap: round; stroke-dasharray: 0 4; marker-end: url(#lumi-caret); }
+    .meter-track { fill: var(--surface-container-high); stroke: none; }
+    .meter-ok { fill: var(--positive); stroke: none; transition: width 0.25s ease; }
+    .meter-warn { fill: var(--chart-8); stroke: none; transition: width 0.25s ease; }
+    .meter-hot { fill: var(--error); stroke: none; transition: width 0.25s ease; }
+    .attr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 8px; }
+    .attr-item { background: var(--surface-dim); border-radius: var(--r-m); padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
+    .attr-key { font-size: 12px; color: var(--on-surface-variant); }
+    .attr-val { font-size: 13px; line-height: 1.35; color: var(--on-surface); font-variant-numeric: tabular-nums; }
+    .tabular { font-variant-numeric: tabular-nums; }
+  </style>
+<script id="lumi-theme-sync">
+(function() {
+  function syncBody() {
+    var dt = document.documentElement.getAttribute('data-theme');
+    if (document.body && (dt === 'dark' || dt === 'light')) {
+      document.body.classList.toggle('dark-mode', dt === 'dark');
+    }
+  }
+  function applyTheme(theme) {
+    if (theme !== 'dark' && theme !== 'light') return;
+    document.documentElement.setAttribute('data-theme', theme);
+    syncBody();
+  }
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(syncBody).observe(document.documentElement, {
+      attributes: true, attributeFilter: ['data-theme']
+    });
+  }
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('DOMContentLoaded', syncBody);
+  }
+  try {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq) {
+      if (!document.documentElement.hasAttribute('data-theme')) {
+        applyTheme(mq.matches ? 'dark' : 'light');
+      } else {
+        syncBody();
+      }
+      if (mq.addEventListener) {
+        mq.addEventListener('change', function(e) {
+          applyTheme(e.matches ? 'dark' : 'light');
+        });
+      }
+    }
+  } catch (e) {}
+  window.addEventListener('message', function(e) {
+    if (e.data && (e.data.type === 'set-theme' || e.data.type === 'APPLY_THEME') && e.data.theme) {
+      applyTheme(e.data.theme);
+    }
+  });
+})();
+</script>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="top-bar">
+      <div class="chip-row" role="group" aria-label="Setup mode">
+        <button type="button" class="lumi-chip is-active" data-mode="combined" aria-pressed="true">Combined (All 3)</button>
+        <button type="button" class="lumi-chip" data-mode="horizontal" aria-pressed="false">Horizontal Only</button>
+        <button type="button" class="lumi-chip" data-mode="vertical" aria-pressed="false">Vertical Only</button>
+      </div>
+      <button type="button" id="btn-play" class="lumi-btn lumi-btn--accent lumi-btn--small">Play 24h</button>
+    </div>
+
+    <div class="control-deck">
+      <div class="lumi-slider-row">
+        <label class="lumi-slider-label" for="in-hour">Time of Day (Hour)</label>
+        <div class="lumi-slider-container">
+          <input id="in-hour" class="lumi-slider" type="range" min="0" max="23" step="1" value="13" style="--progress: 56.52%;">
+          <div id="val-hour" class="lumi-slider-value tabular">1:00 PM</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 282" role="img" aria-label="Hour-by-hour simulation of automatic horizontal and vertical Kubernetes Pod scaling across 24 hours">
+        <defs>
+          <marker id="lumi-caret" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-opacity="0.6" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <path id="spark-area" class="traffic-area" d=""/>
+        <path class="axis-line" d="M 34 76 L 536 76"/>
+        <path id="spark-line" class="traffic-line" d=""/>
+        <line id="cursor-line" class="cursor-line" x1="318" y1="14" x2="318" y2="76"/>
+        <circle id="cursor-dot" cx="318" cy="45" r="4.5" fill="var(--primary)"/>
+        <text x="34" y="92" text-anchor="middle" font-size="12" font-weight="400" fill="var(--on-surface-variant)">12 AM</text>
+        <text x="165" y="92" text-anchor="middle" font-size="12" font-weight="400" fill="var(--on-surface-variant)">6 AM</text>
+        <text x="230" y="92" text-anchor="middle" font-size="12" font-weight="400" fill="var(--on-surface-variant)">9 AM</text>
+        <text x="340" y="92" text-anchor="middle" font-size="12" font-weight="400" fill="var(--on-surface)">2 PM Promo</text>
+        <text x="427" y="92" text-anchor="middle" font-size="12" font-weight="400" fill="var(--on-surface-variant)">6 PM</text>
+        <text x="536" y="92" text-anchor="end" font-size="12" font-weight="400" fill="var(--on-surface-variant)">11 PM</text>
+
+        <rect id="box-traffic" class="panel-box" x="14" y="138" width="110" height="96" rx="20"/>
+        <text x="69" y="164" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface-variant)">Traffic</text>
+        <text id="txt-rps" class="tabular" x="69" y="190" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="400" fill="var(--on-surface)">610</text>
+        <text x="69" y="212" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">req / sec</text>
+
+        <line class="edge-arrow" x1="130" y1="186" x2="152" y2="186"/>
+
+        <rect id="box-pods" class="panel-box" x="158" y="110" width="218" height="162" rx="20"/>
+        <text x="174" y="131" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">App Pods</text>
+        <text id="txt-pod-count" class="tabular" x="360" y="131" text-anchor="end" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">6 / 10 max</text>
+        <g id="pods-grid"></g>
+
+        <line class="edge-arrow" x1="382" y1="186" x2="404" y2="186"/>
+
+        <rect id="box-db" class="panel-box" x="410" y="122" width="136" height="136" rx="20"/>
+        <text x="478" y="144" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">Primary DB</text>
+        <text id="txt-db-tier" x="478" y="163" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Pooled + Vertical</text>
+        <text id="txt-db-pct" class="tabular" x="478" y="191" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="400" fill="var(--on-surface)">46%</text>
+        <rect class="meter-track" x="428" y="208" width="100" height="8" rx="4"/>
+        <rect id="bar-db" class="meter-ok" x="428" y="208" width="46" height="8" rx="4"/>
+        <text id="txt-db-conns" class="tabular" x="478" y="236" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">40 / 100 conns</text>
+      </svg>
+    </div>
+
+    <div class="lumi-summary-card">
+      <div class="lumi-body-m-emphasized" id="phase-title">1:00 PM · Predictable Business Hours</div>
+      <div class="attr-grid">
+        <div class="attr-item">
+          <div class="attr-key">Pod Sizing &amp; Count</div>
+          <div class="attr-val" id="attr-pods"></div>
+        </div>
+        <div class="attr-item">
+          <div class="attr-key">Database &amp; Pool</div>
+          <div class="attr-val" id="attr-db"></div>
+        </div>
+        <div class="attr-item">
+          <div class="attr-key">Cost &amp; Guardrail</div>
+          <div class="attr-val" id="attr-cap"></div>
+        </div>
+        <div class="attr-item">
+          <div class="attr-key">System Health</div>
+          <div class="attr-val" id="attr-health"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RPS = [
+      180, 160, 150, 150, 160, 180,
+      220, 260, 320, 560, 620, 650,
+      640, 610, 1100, 980, 640, 580,
+      460, 340, 270, 230, 200, 190
+    ];
+
+    const V_TIERS = [
+      { vcpu: 2, ram: 4, maxRps: 420, boxH: 64 },
+      { vcpu: 4, ram: 8, maxRps: 760, boxH: 84 },
+      { vcpu: 8, ram: 16, maxRps: 1300, boxH: 104 }
+    ];
+
+    let hour = 13;
+    let mode = 'combined';
+    let playing = false;
+    let playTimer = null;
+
+    function syncSliderProgress(slider) {
+      const min = parseFloat(slider.min || '0');
+      const max = parseFloat(slider.max || '23');
+      const val = parseFloat(slider.value || '0');
+      const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+      slider.style.setProperty('--progress', pct.toFixed(2) + '%');
+    }
+
+    function formatHour(h) {
+      const suffix = h < 12 ? 'AM' : 'PM';
+      const hr12 = h % 12 === 0 ? 12 : h % 12;
+      return hr12 + ':00 ' + suffix;
+    }
+
+    function phaseName(h) {
+      if (h >= 14 && h <= 15) return 'Unpredictable Promo Spike';
+      if (h === 8) return 'Scheduled Pre-Warm Window';
+      if (h >= 9 && h <= 17) return 'Predictable Business Hours';
+      if (h === 18) return 'Evening Cool-Down';
+      return 'Off-Peak Night Baseline';
+    }
+
+    function autoVerticalTier(h) {
+      const rps = RPS[h];
+      if (rps > 760) return 2;
+      if (rps > 360) return 1;
+      return 0;
+    }
+
+    function buildSparkline() {
+      const x0 = 34, x1 = 536, yTop = 20, yBot = 74;
+      const pts = RPS.map((r, i) => {
+        const x = x0 + (i / 23) * (x1 - x0);
+        const y = yBot - (r / 1150) * (yBot - yTop);
+        return [x, y];
+      });
+      const dLine = pts.map((p, i) => (i === 0 ? 'M ' : 'L ') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+      const dArea = dLine + ' L ' + x1 + ' 76 L ' + x0 + ' 76 Z';
+      document.getElementById('spark-line').setAttribute('d', dLine);
+      document.getElementById('spark-area').setAttribute('d', dArea);
+    }
+
+    function computeState(h, m) {
+      const rps = RPS[h];
+      if (m === 'combined') {
+        const base = 2;
+        const sched = (h >= 8 && h <= 18) ? 3 : 0;
+        const needed = Math.ceil(rps / 120);
+        const hpa = Math.min(5, Math.max(0, needed - base - sched));
+        const total = base + sched + hpa;
+        const dbPct = Math.min(82, Math.round(14 + (rps / 1100) * 58));
+        const conns = Math.min(68, Math.round(16 + (rps / 1100) * 44));
+        const pods = [];
+        for (let i = 0; i < base; i++) pods.push('base');
+        for (let i = 0; i < sched; i++) pods.push('sched');
+        for (let i = 0; i < hpa; i++) pods.push('hpa');
+        return {
+          pods,
+          podLabel: total + ' / 10 max',
+          dbTier: 'Pooled + Vertical',
+          dbPct,
+          connsLabel: conns + ' / 100 conns',
+          dbHot: false,
+          podsHot: false,
+          attrPods: total + ' Pods (' + base + ' reserved, ' + sched + ' scheduled, ' + hpa + ' HPA)',
+          attrDb: dbPct + '% CPU · Pooler caps connections at ' + conns + '/100',
+          attrCap: h < 8 || h > 18 ? 'Reserved baseline only (low night bill)' : (hpa > 0 ? 'Bursting safely under maxReplicas ceiling' : 'Pre-warmed schedule active (zero lag)'),
+          attrHealth: 'Healthy · Fast response times'
+        };
+      }
+      if (m === 'horizontal') {
+        const total = Math.min(12, Math.max(2, Math.ceil(rps / 95)));
+        const rawConns = total * 12;
+        const dbPct = Math.min(100, Math.round(18 + (rawConns / 110) * 82));
+        const dbHot = dbPct >= 92;
+        const pods = Array(Math.min(10, total)).fill('hpa');
+        return {
+          pods,
+          podLabel: total + ' Pods (uncapped)',
+          dbTier: 'Small DB, No Pooler',
+          dbPct,
+          connsLabel: rawConns + ' / 100 conns',
+          dbHot,
+          podsHot: false,
+          attrPods: total + ' reactive Pods (no pre-warm before 9 AM)',
+          attrDb: dbHot ? 'OVERLOADED (' + dbPct + '%) · ' + rawConns + ' direct DB conns!' : dbPct + '% CPU · ' + rawConns + ' direct DB connections',
+          attrCap: 'No baseline discount; scales reactively with cold-start lag',
+          attrHealth: dbHot ? 'Degraded · DB connection exhaustion at spike!' : (h === 9 ? 'Brief morning latency while pods boot' : 'Healthy for current traffic')
+        };
+      }
+      const tierIdx = autoVerticalTier(h);
+      const prevTierIdx = autoVerticalTier((h + 23) % 24);
+      const tier = V_TIERS[tierIdx];
+      const resizedNow = tierIdx !== prevTierIdx;
+      const podCpu = Math.min(100, Math.round((rps / tier.maxRps) * 100));
+      const dbPct = Math.min(84, Math.round(15 + (rps / 1100) * 62));
+      return {
+        pods: ['vert', 'vert'],
+        podCpu,
+        tier,
+        resizedNow,
+        podLabel: '2 × (' + tier.vcpu + 'vCPU·' + tier.ram + 'G)',
+        dbTier: 'Large Vertical DB',
+        dbPct,
+        connsLabel: '24 / 100 conns',
+        dbHot: false,
+        podsHot: false,
+        attrPods: resizedNow
+          ? 'VPA auto-resized 2 Pods → ' + tier.vcpu + ' vCPU · ' + tier.ram + ' GB (rolling restart)'
+          : '2 Pods auto-sized at ' + tier.vcpu + ' vCPU / ' + tier.ram + ' GB (' + podCpu + '% CPU)',
+        attrDb: dbPct + '% DB CPU · Low connections (24/100) because pod count stays at 2',
+        attrCap: tierIdx === 2
+          ? 'At 8 vCPU node ceiling — cannot grow higher without horizontal pods'
+          : (tierIdx === 0 ? 'VPA scaled down to 2 vCPU overnight to save cost' : 'VPA sized to 4 vCPU for steady business hours'),
+        attrHealth: resizedNow
+          ? 'Brief rolling restart as VPA swaps Pod 1 then Pod 2 to new size'
+          : 'Healthy (' + podCpu + '% Pod CPU)'
+      };
+    }
+
+    function render() {
+      const svgNS = document.querySelector('svg').namespaceURI;
+      const slider = document.getElementById('in-hour');
+      slider.value = String(hour);
+      syncSliderProgress(slider);
+      document.getElementById('val-hour').textContent = formatHour(hour);
+      document.getElementById('btn-play').textContent = playing ? 'Pause' : 'Play 24h';
+
+      document.querySelectorAll('.lumi-chip').forEach(btn => {
+        const on = btn.dataset.mode === mode;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+
+      const rps = RPS[hour];
+      const cx = 34 + (hour / 23) * (536 - 34);
+      const cy = 74 - (rps / 1150) * (74 - 20);
+      document.getElementById('cursor-line').setAttribute('x1', cx.toFixed(1));
+      document.getElementById('cursor-line').setAttribute('x2', cx.toFixed(1));
+      document.getElementById('cursor-dot').setAttribute('cx', cx.toFixed(1));
+      document.getElementById('cursor-dot').setAttribute('cy', cy.toFixed(1));
+
+      const st = computeState(hour, mode);
+      document.getElementById('txt-rps').textContent = rps.toLocaleString();
+      document.getElementById('txt-pod-count').textContent = st.podLabel;
+      document.getElementById('txt-db-tier').textContent = st.dbTier;
+      document.getElementById('txt-db-pct').textContent = st.dbPct + '%';
+      document.getElementById('txt-db-conns').textContent = st.connsLabel;
+      document.getElementById('box-db').setAttribute('class', st.dbHot ? 'panel-hot' : 'panel-box');
+      document.getElementById('box-pods').setAttribute('class', st.podsHot ? 'panel-hot' : 'panel-box');
+
+      const bar = document.getElementById('bar-db');
+      bar.setAttribute('width', String(Math.min(100, st.dbPct)));
+      bar.setAttribute('class', st.dbPct >= 90 ? 'meter-hot' : (st.dbPct >= 70 ? 'meter-warn' : 'meter-ok'));
+
+      const grid = document.getElementById('pods-grid');
+      grid.replaceChildren();
+
+      if (mode === 'vertical') {
+        const tier = st.tier;
+        const h = tier.boxH;
+        const y = 260 - h;
+        [0, 1].forEach(i => {
+          const x = 172 + i * 98;
+          const showSwap = st.resizedNow && i === 1;
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', String(x));
+          rect.setAttribute('y', String(y));
+          rect.setAttribute('width', '90');
+          rect.setAttribute('height', String(h));
+          rect.setAttribute('rx', '16');
+          rect.setAttribute('class', showSwap ? 'pod-restarting' : 'pod-vert');
+
+          const t1 = document.createElementNS(svgNS, 'text');
+          t1.setAttribute('x', String(x + 45));
+          t1.setAttribute('y', String(y + 18));
+          t1.setAttribute('text-anchor', 'middle');
+          t1.setAttribute('dominant-baseline', 'central');
+          t1.setAttribute('font-size', '13');
+          t1.setAttribute('font-weight', '400');
+          t1.setAttribute('fill', 'var(--on-surface)');
+          t1.textContent = 'Pod ' + (i + 1);
+
+          const t2 = document.createElementNS(svgNS, 'text');
+          t2.setAttribute('x', String(x + 45));
+          t2.setAttribute('y', String(y + 35));
+          t2.setAttribute('text-anchor', 'middle');
+          t2.setAttribute('dominant-baseline', 'central');
+          t2.setAttribute('font-size', '12');
+          t2.setAttribute('font-weight', '400');
+          t2.setAttribute('fill', 'var(--on-surface-variant)');
+          t2.textContent = showSwap ? 'VPA swap' : (tier.vcpu + 'vCPU·' + tier.ram + 'G');
+
+          const track = document.createElementNS(svgNS, 'rect');
+          track.setAttribute('x', String(x + 11));
+          track.setAttribute('y', String(y + h - 16));
+          track.setAttribute('width', '68');
+          track.setAttribute('height', '6');
+          track.setAttribute('rx', '3');
+          track.setAttribute('class', 'meter-track');
+
+          const fill = document.createElementNS(svgNS, 'rect');
+          fill.setAttribute('x', String(x + 11));
+          fill.setAttribute('y', String(y + h - 16));
+          fill.setAttribute('width', String(Math.round((st.podCpu / 100) * 68)));
+          fill.setAttribute('height', '6');
+          fill.setAttribute('rx', '3');
+          fill.setAttribute('class', st.podCpu >= 82 ? 'meter-warn' : 'meter-ok');
+
+          grid.appendChild(rect);
+          grid.appendChild(t1);
+          grid.appendChild(t2);
+          grid.appendChild(track);
+          grid.appendChild(fill);
+        });
+      } else {
+        st.pods.forEach((kind, i) => {
+          const col = i % 5;
+          const row = Math.floor(i / 5);
+          const x = 172 + col * 39;
+          const y = 152 + row * 54;
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', String(x));
+          rect.setAttribute('y', String(y));
+          rect.setAttribute('width', '34');
+          rect.setAttribute('height', '44');
+          rect.setAttribute('rx', '16');
+          rect.setAttribute('class', kind === 'base' ? 'pod-base' : (kind === 'sched' ? 'pod-sched' : 'pod-hpa'));
+
+          const label = document.createElementNS(svgNS, 'text');
+          label.setAttribute('x', String(x + 17));
+          label.setAttribute('y', String(y + 22));
+          label.setAttribute('text-anchor', 'middle');
+          label.setAttribute('dominant-baseline', 'central');
+          label.setAttribute('font-size', '12');
+          label.setAttribute('font-weight', '400');
+          label.setAttribute('fill', 'var(--on-surface)');
+          label.textContent = kind === 'base' ? 'B' : (kind === 'sched' ? 'S' : 'H');
+
+          grid.appendChild(rect);
+          grid.appendChild(label);
+        });
+      }
+
+      document.getElementById('phase-title').textContent = formatHour(hour) + ' · ' + phaseName(hour);
+      document.getElementById('attr-pods').textContent = st.attrPods;
+      document.getElementById('attr-db').textContent = st.attrDb;
+      document.getElementById('attr-cap').textContent = st.attrCap;
+      document.getElementById('attr-health').textContent = st.attrHealth;
+    }
+
+    function stopPlay() {
+      playing = false;
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+    }
+
+    document.getElementById('in-hour').addEventListener('input', (e) => {
+      stopPlay();
+      hour = Math.max(0, Math.min(23, parseInt(e.target.value, 10) || 0));
+      render();
+    });
+
+    document.querySelectorAll('.lumi-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (['combined', 'horizontal', 'vertical'].includes(btn.dataset.mode)) {
+          mode = btn.dataset.mode;
+          render();
+        }
+      });
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      if (playing) {
+        stopPlay();
+        render();
+      } else {
+        playing = true;
+        render();
+        playTimer = setInterval(() => {
+          hour = (hour + 1) % 24;
+          render();
+        }, 700);
+      }
+    });
+
+    buildSparkline();
+    render();
+  </script>
+
+<script>(function(){function report(){try{var h=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);if(h>100&&window.parent&&window.parent!==window){window.parent.postMessage({type:'diagram-height',height:h,src:location.pathname},'*');}}catch(e){}}window.addEventListener('load',report);window.addEventListener('resize',report);if(typeof ResizeObserver==='function'){var ro=new ResizeObserver(report);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);}setTimeout(report,150);setTimeout(report,600);})();</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 **Question:** Why are Kubernetes Pods used for applications?
 {: .question-text }
 
-<div class="sim-card" data-sim="k8s-pod-sim"></div>
+<iframe class="diagram-frame" src="../../assets/diagrams/k8s-pods-explained.html" title="How Kubernetes Pods Work" style="width:100%;height:520px;border:0;border-radius:20px;overflow:hidden;margin:1rem 0;" loading="lazy"></iframe>
 
 ## Short Answer
 

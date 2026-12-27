@@ -770,8 +770,54 @@
     render();
   }
 
+  function getMkdocsTheme() {
+    var scheme = document.body && document.body.getAttribute("data-md-color-scheme");
+    return scheme === "slate" ? "dark" : "light";
+  }
+
+  function pushThemeToFrames() {
+    var theme = getMkdocsTheme();
+    document.querySelectorAll("iframe.diagram-frame").forEach(function (frame) {
+      try {
+        if (frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: "set-theme", theme: theme }, "*");
+        }
+      } catch (e) {}
+    });
+  }
+
+  function bindDiagramFrames() {
+    document.querySelectorAll("iframe.diagram-frame").forEach(function (frame) {
+      if (frame.dataset.themeBound) return;
+      frame.dataset.themeBound = "1";
+      frame.addEventListener("load", function () {
+        pushThemeToFrames();
+      });
+    });
+    pushThemeToFrames();
+  }
+
+  if (!window.__diagramFrameListenersAdded) {
+    window.__diagramFrameListenersAdded = true;
+    window.addEventListener("message", function (e) {
+      if (!e.data || e.data.type !== "diagram-height" || !e.data.height) return;
+      document.querySelectorAll("iframe.diagram-frame").forEach(function (frame) {
+        if (frame.contentWindow === e.source) {
+          frame.style.height = (Math.ceil(e.data.height) + 8) + "px";
+        }
+      });
+    });
+    if (typeof MutationObserver === "function" && document.body) {
+      new MutationObserver(pushThemeToFrames).observe(document.body, {
+        attributes: true,
+        attributeFilter: ["data-md-color-scheme"]
+      });
+    }
+  }
+
   function mountAll() {
     injectStyles();
+    bindDiagramFrames();
     var map = {
       "cpu-mem-sim": initCpuMemSim,
       "lb-imbalance-sim": initLbImbalanceSim,

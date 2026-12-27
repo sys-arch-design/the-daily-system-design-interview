@@ -3,7 +3,7 @@
 **Question:** Your system experiences predictable traffic peaks during business hours and unpredictable spikes during promotions. How would you combine vertical scaling, horizontal autoscaling, and capacity planning?
 {: .question-text }
 
-<div class="sim-card" data-sim="hybrid-scale-sim"></div>
+<iframe class="diagram-frame" src="../../assets/diagrams/scaling-strategy-planner.html" title="24-Hour Live Scaling Simulator" style="width:100%;height:610px;border:0;border-radius:20px;overflow:hidden;margin:1rem 0;" loading="lazy"></iframe>
 
 ## Layered Defense Summary
 
