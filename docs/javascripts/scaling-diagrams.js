@@ -1,6 +1,172 @@
 (function () {
   "use strict";
 
+  var SIM_CSS = [
+    ":root {",
+    "  --sim-bg: #f8fafc;",
+    "  --sim-card-bg: #ffffff;",
+    "  --sim-border: #cbd5e1;",
+    "  --sim-text: #0f172a;",
+    "  --sim-muted: #475569;",
+    "  --sim-ok: #10b981;",
+    "  --sim-warn: #f59e0b;",
+    "  --sim-err: #ef4444;",
+    "  --sim-accent: #2563eb;",
+    "}",
+    "[data-md-color-scheme='slate'] {",
+    "  --sim-bg: #1e293b;",
+    "  --sim-card-bg: #0f172a;",
+    "  --sim-border: #334155;",
+    "  --sim-text: #f1f5f9;",
+    "  --sim-muted: #94a3b8;",
+    "  --sim-ok: #34d399;",
+    "  --sim-warn: #fbbf24;",
+    "  --sim-err: #f87171;",
+    "  --sim-accent: #60a5fa;",
+    "}",
+    "@keyframes sim-dash { to { stroke-dashoffset: -24; } }",
+    ".sim-flow-line { stroke-dasharray: 6 6; animation: sim-dash 1.1s linear infinite; }",
+    ".sim-card {",
+    "  background: var(--sim-bg);",
+    "  border: 1px solid var(--sim-border);",
+    "  border-radius: 14px;",
+    "  padding: 1.1rem 1.25rem;",
+    "  margin: 1.25rem 0;",
+    "  color: var(--sim-text);",
+    "  font-size: 0.88rem;",
+    "  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);",
+    "}",
+    ".sim-header {",
+    "  display: flex; flex-wrap: wrap; justify-content: space-between;",
+    "  align-items: center; gap: 0.5rem; margin-bottom: 0.9rem;",
+    "}",
+    ".sim-title { font-weight: 700; font-size: 0.98rem; }",
+    ".sim-badge {",
+    "  padding: 0.22rem 0.65rem; border-radius: 999px;",
+    "  font-size: 0.76rem; font-weight: 700; display: inline-block;",
+    "}",
+    ".sim-badge--ok { background: rgba(16,185,129,0.16); color: var(--sim-ok); }",
+    ".sim-badge--warn { background: rgba(245,158,11,0.16); color: var(--sim-warn); }",
+    ".sim-badge--err { background: rgba(239,68,68,0.18); color: var(--sim-err); }",
+    ".sim-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.95rem; }",
+    ".sim-btn {",
+    "  appearance: none; -webkit-appearance: none;",
+    "  border: 1px solid var(--sim-border); background: var(--sim-card-bg);",
+    "  color: var(--sim-text); border-radius: 8px; padding: 0.42rem 0.8rem;",
+    "  font-size: 0.8rem; font-weight: 600; cursor: pointer;",
+    "  transition: all 0.15s ease; line-height: 1.3;",
+    "}",
+    ".sim-btn:hover { border-color: var(--sim-accent); transform: translateY(-1px); }",
+    ".sim-btn--active { background: var(--sim-accent); border-color: var(--sim-accent); color: #ffffff; }",
+    ".sim-btn--ok.sim-btn--active { background: var(--sim-ok); border-color: var(--sim-ok); color: #052e16; }",
+    ".sim-btn--accent { border-color: var(--sim-accent); }",
+    ".sim-svg-wrap {",
+    "  background: var(--sim-card-bg); border: 1px solid var(--sim-border);",
+    "  border-radius: 10px; padding: 0.65rem; margin-bottom: 0.85rem; overflow-x: auto;",
+    "}",
+    ".sim-svg-wrap svg { width: 100%; height: auto; display: block; }",
+    ".sim-banner {",
+    "  background: var(--sim-card-bg); border: 1px dashed var(--sim-border);",
+    "  border-radius: 8px; padding: 0.45rem 0.75rem; text-align: center;",
+    "  font-weight: 600; margin-bottom: 0.75rem;",
+    "}",
+    ".sim-nodes {",
+    "  display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));",
+    "  gap: 0.65rem; margin-bottom: 0.85rem;",
+    "}",
+    ".sim-nodes--4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }",
+    ".sim-node {",
+    "  background: var(--sim-card-bg); border: 1px solid var(--sim-border);",
+    "  border-radius: 10px; padding: 0.75rem; transition: border-color 0.2s ease;",
+    "}",
+    ".sim-node--hot { border-color: var(--sim-err); box-shadow: 0 0 0 2px rgba(239,68,68,0.16); }",
+    ".sim-node--warn { border-color: var(--sim-warn); }",
+    ".sim-node__title { font-weight: 700; font-size: 0.82rem; margin-bottom: 0.5rem; }",
+    ".sim-meter { margin-bottom: 0.5rem; }",
+    ".sim-meter__head {",
+    "  display: flex; justify-content: space-between; font-size: 0.76rem;",
+    "  color: var(--sim-muted); margin-bottom: 0.22rem;",
+    "}",
+    ".sim-meter__head strong { color: var(--sim-text); }",
+    ".sim-meter__track {",
+    "  height: 9px; border-radius: 999px; background: var(--sim-border); overflow: hidden;",
+    "}",
+    ".sim-meter__fill { height: 100%; border-radius: 999px; transition: width 0.25s ease, background-color 0.25s ease; }",
+    ".sim-stats {",
+    "  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));",
+    "  gap: 0.55rem; margin-bottom: 0.75rem;",
+    "}",
+    ".sim-stat {",
+    "  background: var(--sim-card-bg); border: 1px solid var(--sim-border);",
+    "  border-radius: 8px; padding: 0.55rem 0.7rem;",
+    "}",
+    ".sim-stat span { display: block; font-size: 0.72rem; color: var(--sim-muted); margin-bottom: 0.15rem; }",
+    ".sim-stat strong { font-size: 0.82rem; }",
+    ".sim-slider-row { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.85rem; }",
+    ".sim-range { width: 100%; accent-color: var(--sim-accent); cursor: pointer; }",
+    ".sim-flow {",
+    "  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;",
+    "  gap: 0.5rem; margin-bottom: 0.85rem;",
+    "}",
+    ".sim-box {",
+    "  flex: 1 1 150px; background: var(--sim-card-bg); border: 1px solid var(--sim-border);",
+    "  border-radius: 10px; padding: 0.65rem; text-align: center;",
+    "}",
+    ".sim-box--ok { border-color: var(--sim-ok); }",
+    ".sim-box--hot { border-color: var(--sim-err); box-shadow: 0 0 0 2px rgba(239,68,68,0.16); }",
+    ".sim-box--muted { opacity: 0.7; border-style: dashed; }",
+    ".sim-box__k { font-size: 0.72rem; color: var(--sim-muted); }",
+    ".sim-box__v { font-weight: 700; font-size: 0.92rem; margin: 0.15rem 0; }",
+    ".sim-box__s { font-size: 0.74rem; color: var(--sim-muted); }",
+    ".sim-arrow { font-weight: 700; font-size: 1.15rem; color: var(--sim-muted); }",
+    ".sim-pod-inner { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.45rem; }",
+    ".sim-chip {",
+    "  background: rgba(37,99,235,0.14); color: var(--sim-accent);",
+    "  padding: 0.18rem 0.48rem; border-radius: 6px; font-size: 0.74rem; font-weight: 600;",
+    "}",
+    ".sim-chip--sub { background: rgba(16,185,129,0.14); color: var(--sim-ok); }",
+    ".sim-pod-meta { font-size: 0.74rem; color: var(--sim-muted); }",
+    ".sim-chart {",
+    "  display: grid; grid-template-columns: repeat(10, 1fr); gap: 0.4rem;",
+    "  align-items: end; height: 160px; background: var(--sim-card-bg);",
+    "  border: 1px solid var(--sim-border); border-radius: 10px;",
+    "  padding: 0.8rem 0.6rem 0.45rem; margin-bottom: 0.6rem;",
+    "}",
+    ".sim-col { display: flex; flex-direction: column; align-items: center; height: 100%; }",
+    ".sim-col__bars {",
+    "  position: relative; width: 100%; flex: 1; display: flex;",
+    "  align-items: flex-end; justify-content: center; gap: 2px;",
+    "}",
+    ".sim-bar { width: 42%; border-radius: 4px 4px 0 0; transition: height 0.25s ease; }",
+    ".sim-bar--cap { background: rgba(16,185,129,0.45); border: 1px solid var(--sim-ok); }",
+    ".sim-bar--dem { background: var(--sim-accent); }",
+    ".sim-bar--err { background: var(--sim-err); }",
+    ".sim-col__lbl { font-size: 0.7rem; color: var(--sim-muted); margin-top: 0.3rem; }",
+    ".sim-legend {",
+    "  display: flex; flex-wrap: wrap; gap: 0.9rem; font-size: 0.76rem;",
+    "  color: var(--sim-muted); margin-bottom: 0.65rem;",
+    "}",
+    ".sim-dot {",
+    "  display: inline-block; width: 10px; height: 10px; border-radius: 3px;",
+    "  margin-right: 0.3rem; vertical-align: middle;",
+    "}",
+    ".sim-dot--cap { background: var(--sim-ok); }",
+    ".sim-dot--dem { background: var(--sim-accent); }",
+    ".sim-dot--err { background: var(--sim-err); }",
+    ".sim-note {",
+    "  background: var(--sim-card-bg); border-left: 3px solid var(--sim-accent);",
+    "  border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.82rem; color: var(--sim-text);",
+    "}"
+  ].join("\n");
+
+  function injectStyles() {
+    if (document.getElementById("sim-inline-styles")) return;
+    var style = document.createElement("style");
+    style.id = "sim-inline-styles";
+    style.textContent = SIM_CSS;
+    document.head.appendChild(style);
+  }
+
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
     if (attrs) {
@@ -48,6 +214,15 @@
     ]);
   }
 
+  function makeBtn(label, active, onClick, extraCls) {
+    return el("button", {
+      type: "button",
+      className: "sim-btn" + (active ? " sim-btn--active" : "") + (extraCls ? " " + extraCls : ""),
+      text: label,
+      onClick: onClick
+    });
+  }
+
   /* =========================================================
      1. High CPU (90%) / Low Memory (30%) Simulator
      ========================================================= */
@@ -56,7 +231,7 @@
 
     var presets = {
       current: {
-        title: "Current: 1 General-Purpose Node (8 vCPU / 32 GB)",
+        title: "1 General-Purpose Node (8 vCPU / 32 GB)",
         nodes: [{ name: "App-1", cpu: 90, mem: 30 }],
         latency: "420 ms",
         status: ["CPU Saturated", "err"],
@@ -64,7 +239,7 @@
         note: "CPU is pinned at 90% while 70% of RAM sits idle. Any traffic burst causes 5xx timeouts."
       },
       vertical: {
-        title: "Vertical Scale: 1 Larger Node (16 vCPU / 64 GB)",
+        title: "1 Larger Node (16 vCPU / 64 GB)",
         nodes: [{ name: "App-1 (2x)", cpu: 45, mem: 15 }],
         latency: "95 ms",
         status: ["Fast Stopgap", "warn"],
@@ -72,7 +247,7 @@
         note: "Halves CPU quickly with zero code changes, but wastes 85% of RAM and keeps a single point of failure."
       },
       horizontal: {
-        title: "Horizontal Scale: 3 Compute-Optimized Nodes (4 vCPU / 8 GB each)",
+        title: "3 Compute-Optimized Nodes (4 vCPU / 8 GB each)",
         nodes: [
           { name: "App-1", cpu: 30, mem: 42 },
           { name: "App-2", cpu: 30, mem: 42 },
@@ -85,25 +260,77 @@
       }
     };
 
+    function buildSvg(p, mult) {
+      var isHoriz = state.mode === "horizontal";
+      var stroke = state.spike && state.mode === "current" ? "#ef4444" : "#2563eb";
+      var lines = "";
+      var boxes = "";
+
+      if (isHoriz) {
+        var ys = [22, 68, 114];
+        p.nodes.forEach(function (n, i) {
+          var cpu = Math.min(100, Math.round(n.cpu * mult));
+          var col = cpu >= 85 ? "#ef4444" : cpu >= 65 ? "#f59e0b" : "#10b981";
+          lines += '<line x1="335" y1="84" x2="430" y2="' + (ys[i] + 18) + '" stroke="' + col + '" stroke-width="2.5" class="sim-flow-line"/>';
+          boxes +=
+            '<rect x="430" y="' + ys[i] + '" width="190" height="36" rx="8" fill="var(--sim-bg)" stroke="' + col + '" stroke-width="2"/>' +
+            '<text x="525" y="' + (ys[i] + 15) + '" text-anchor="middle" fill="var(--sim-text)" font-size="11" font-weight="700">' + n.name + ' (Compute)</text>' +
+            '<text x="525" y="' + (ys[i] + 29) + '" text-anchor="middle" fill="var(--sim-muted)" font-size="10">CPU ' + cpu + '% · RAM ' + Math.min(100, Math.round(n.mem * (state.spike ? 1.15 : 1))) + '%</text>';
+        });
+      } else {
+        var n0 = p.nodes[0];
+        var cpu0 = Math.min(100, Math.round(n0.cpu * mult));
+        var col0 = cpu0 >= 85 ? "#ef4444" : cpu0 >= 65 ? "#f59e0b" : "#10b981";
+        lines = '<line x1="165" y1="84" x2="415" y2="84" stroke="' + col0 + '" stroke-width="3" class="sim-flow-line"/>';
+        boxes =
+          '<rect x="415" y="48" width="205" height="72" rx="10" fill="var(--sim-bg)" stroke="' + col0 + '" stroke-width="2.5"/>' +
+          '<text x="517" y="75" text-anchor="middle" fill="var(--sim-text)" font-size="12" font-weight="700">' + n0.name + '</text>' +
+          '<text x="517" y="95" text-anchor="middle" fill="' + col0 + '" font-size="11" font-weight="700">CPU ' + cpu0 + '% · RAM ' + n0.mem + '%</text>' +
+          '<text x="517" y="110" text-anchor="middle" fill="var(--sim-muted)" font-size="9.5">Single Point of Failure</text>';
+      }
+
+      var lbBox = isHoriz
+        ? '<line x1="165" y1="84" x2="225" y2="84" stroke="' + stroke + '" stroke-width="2.5" class="sim-flow-line"/>' +
+          '<rect x="225" y="60" width="110" height="48" rx="9" fill="var(--sim-bg)" stroke="#2563eb" stroke-width="2"/>' +
+          '<text x="280" y="81" text-anchor="middle" fill="var(--sim-text)" font-size="11" font-weight="700">L7 Load</text>' +
+          '<text x="280" y="96" text-anchor="middle" fill="var(--sim-text)" font-size="11" font-weight="700">Balancer</text>'
+        : "";
+
+      return (
+        '<svg viewBox="0 0 640 165" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect x="20" y="60" width="145" height="48" rx="9" fill="var(--sim-bg)" stroke="#2563eb" stroke-width="2"/>' +
+        '<text x="92" y="81" text-anchor="middle" fill="var(--sim-text)" font-size="11.5" font-weight="700">Incoming Traffic</text>' +
+        '<text x="92" y="97" text-anchor="middle" fill="var(--sim-muted)" font-size="10">' + (state.spike ? "Burst (+45% RPS)" : "Normal Load") + '</text>' +
+        lbBox + lines + boxes +
+        '</svg>'
+      );
+    }
+
     function render() {
       root.innerHTML = "";
       var p = presets[state.mode];
       var mult = state.spike ? 1.45 : 1;
 
-      var header = el("div", { className: "sim-header" }, [
-        el("div", { className: "sim-title", text: "Interactive Simulator: Vertical vs. Horizontal Scaling" }),
-        el("span", {
-          className: badgeClass(state.spike && state.mode === "current" ? "err" : p.status[1]),
-          text: state.spike && state.mode === "current" ? "503 Overloaded!" : p.status[0]
-        })
-      ]);
+      root.appendChild(
+        el("div", { className: "sim-header" }, [
+          el("div", { className: "sim-title", text: "Interactive Diagram: Vertical vs. Horizontal Scaling" }),
+          el("span", {
+            className: badgeClass(state.spike && state.mode === "current" ? "err" : p.status[1]),
+            text: state.spike && state.mode === "current" ? "503 Overloaded!" : p.status[0]
+          })
+        ])
+      );
 
-      var controls = el("div", { className: "sim-controls" }, [
-        makeBtn("Current (1 Node)", state.mode === "current", function () { state.mode = "current"; render(); }),
-        makeBtn("Scale Vertically", state.mode === "vertical", function () { state.mode = "vertical"; render(); }),
-        makeBtn("Scale Horizontally (Compute)", state.mode === "horizontal", function () { state.mode = "horizontal"; render(); }),
-        makeBtn(state.spike ? "Stop +45% Spike" : "Simulate +45% Spike", state.spike, function () { state.spike = !state.spike; render(); }, "sim-btn--accent")
-      ]);
+      root.appendChild(
+        el("div", { className: "sim-controls" }, [
+          makeBtn("Current (1 Node)", state.mode === "current", function () { state.mode = "current"; render(); }),
+          makeBtn("Scale Vertically", state.mode === "vertical", function () { state.mode = "vertical"; render(); }),
+          makeBtn("Scale Horizontally (Compute)", state.mode === "horizontal", function () { state.mode = "horizontal"; render(); }),
+          makeBtn(state.spike ? "Stop +45% Spike" : "Simulate +45% Spike", state.spike, function () { state.spike = !state.spike; render(); }, "sim-btn--accent")
+        ])
+      );
+
+      root.appendChild(el("div", { className: "sim-svg-wrap", html: buildSvg(p, mult) }));
 
       var grid = el("div", { className: "sim-nodes" });
       p.nodes.forEach(function (n) {
@@ -122,16 +349,14 @@
         ? (state.mode === "current" ? "2,400 ms (Timeouts)" : state.mode === "vertical" ? "165 ms" : "58 ms")
         : p.latency;
 
-      var stats = el("div", { className: "sim-stats" }, [
-        el("div", { className: "sim-stat", html: "<span>Topology</span><strong>" + p.title + "</strong>" }),
-        el("div", { className: "sim-stat", html: "<span>p99 Latency</span><strong>" + p99 + "</strong>" }),
-        el("div", { className: "sim-stat", html: "<span>Availability</span><strong>" + p.ha + "</strong>" })
-      ]);
-
-      root.appendChild(header);
-      root.appendChild(controls);
       root.appendChild(grid);
-      root.appendChild(stats);
+      root.appendChild(
+        el("div", { className: "sim-stats" }, [
+          el("div", { className: "sim-stat", html: "<span>Topology</span><strong>" + p.title + "</strong>" }),
+          el("div", { className: "sim-stat", html: "<span>p99 Latency</span><strong>" + p99 + "</strong>" }),
+          el("div", { className: "sim-stat", html: "<span>Availability</span><strong>" + p.ha + "</strong>" })
+        ])
+      );
       root.appendChild(el("div", { className: "sim-note", text: p.note }));
     }
 
@@ -147,53 +372,80 @@
     var scenarios = {
       sticky: {
         badge: ["Skewed (Sticky Sessions)", "err"],
-        lb: "L7 Load Balancer (Cookie Affinity ON)",
+        lb: "L7 LB (Cookie Affinity ON)",
         nodes: [
-          { name: "App-1 (AZ-A)", rps: 68, conns: 65, az: "AZ-A" },
-          { name: "App-2 (AZ-A)", rps: 11, conns: 12, az: "AZ-A" },
-          { name: "App-3 (AZ-B)", rps: 10, conns: 11, az: "AZ-B" },
-          { name: "App-4 (AZ-B)", rps: 11, conns: 12, az: "AZ-B" }
+          { name: "App-1 (AZ-A)", rps: 68, conns: 65 },
+          { name: "App-2 (AZ-A)", rps: 11, conns: 12 },
+          { name: "App-3 (AZ-B)", rps: 10, conns: 11 },
+          { name: "App-4 (AZ-B)", rps: 11, conns: 12 }
         ],
         clue: "Clue: A few whale clients / corporate NAT IPs are pinned to App-1 via session cookies.",
         fix: "Fix: Move session state to Redis and disable sticky sessions."
       },
       l4: {
         badge: ["Skewed (L4 HTTP/2 Pinning)", "warn"],
-        lb: "L4 Load Balancer (TCP Connection Level)",
+        lb: "L4 LB (TCP Connection Level)",
         nodes: [
-          { name: "App-1 (AZ-A)", rps: 62, conns: 25, az: "AZ-A" },
-          { name: "App-2 (AZ-A)", rps: 13, conns: 25, az: "AZ-A" },
-          { name: "App-3 (AZ-B)", rps: 12, conns: 25, az: "AZ-B" },
-          { name: "App-4 (AZ-B)", rps: 13, conns: 25, az: "AZ-B" }
+          { name: "App-1 (AZ-A)", rps: 62, conns: 25 },
+          { name: "App-2 (AZ-A)", rps: 13, conns: 25 },
+          { name: "App-3 (AZ-B)", rps: 12, conns: 25 },
+          { name: "App-4 (AZ-B)", rps: 13, conns: 25 }
         ],
         clue: "Clue: All 4 nodes have 25% of TCP connections, but App-1 handles 62% of multiplexed HTTP/2 / gRPC requests.",
         fix: "Fix: Upgrade to an L7 load balancer or enforce max connection age so clients reconnect."
       },
       az: {
         badge: ["Skewed (Uneven AZ Split)", "warn"],
-        lb: "LB (Cross-Zone Balancing OFF)",
+        lb: "LB (Cross-Zone OFF)",
         nodes: [
-          { name: "App-1 (AZ-A)", rps: 50, conns: 50, az: "AZ-A (50%)" },
-          { name: "App-2 (AZ-B)", rps: 17, conns: 17, az: "AZ-B" },
-          { name: "App-3 (AZ-B)", rps: 17, conns: 17, az: "AZ-B" },
-          { name: "App-4 (AZ-B)", rps: 16, conns: 16, az: "AZ-B" }
+          { name: "App-1 (AZ-A)", rps: 50, conns: 50 },
+          { name: "App-2 (AZ-B)", rps: 17, conns: 17 },
+          { name: "App-3 (AZ-B)", rps: 17, conns: 17 },
+          { name: "App-4 (AZ-B)", rps: 16, conns: 16 }
         ],
         clue: "Clue: AZ-A has 1 node taking 50% of DNS traffic, while AZ-B splits its 50% across 3 nodes (~17% each).",
         fix: "Fix: Enable cross-zone load balancing or spread instances evenly (2 per AZ)."
       },
       fixed: {
         badge: ["Balanced (Fixed)", "ok"],
-        lb: "L7 Load Balancer (Least Outstanding Requests + Cross-Zone)",
+        lb: "L7 LB (Least Requests + Cross-Zone)",
         nodes: [
-          { name: "App-1 (AZ-A)", rps: 25, conns: 25, az: "AZ-A" },
-          { name: "App-2 (AZ-A)", rps: 25, conns: 25, az: "AZ-A" },
-          { name: "App-3 (AZ-B)", rps: 25, conns: 25, az: "AZ-B" },
-          { name: "App-4 (AZ-B)", rps: 25, conns: 25, az: "AZ-B" }
+          { name: "App-1 (AZ-A)", rps: 25, conns: 25 },
+          { name: "App-2 (AZ-A)", rps: 25, conns: 25 },
+          { name: "App-3 (AZ-B)", rps: 25, conns: 25 },
+          { name: "App-4 (AZ-B)", rps: 25, conns: 25 }
         ],
         clue: "Clue: Stateless Redis sessions + L7 request-level routing + even AZ placement.",
         fix: "Result: Traffic, active connections, and p95 latency stay evenly distributed across all 4 targets."
       }
     };
+
+    function buildSvg(s) {
+      var ys = [14, 56, 98, 140];
+      var lines = "";
+      var boxes = "";
+      s.nodes.forEach(function (n, i) {
+        var hot = n.rps >= 45;
+        var col = hot ? "#ef4444" : "#10b981";
+        var sw = hot ? "4" : "1.8";
+        lines += '<line x1="295" y1="92" x2="420" y2="' + (ys[i] + 16) + '" stroke="' + col + '" stroke-width="' + sw + '" class="sim-flow-line"/>';
+        boxes +=
+          '<rect x="420" y="' + ys[i] + '" width="200" height="32" rx="7" fill="var(--sim-bg)" stroke="' + col + '" stroke-width="2"/>' +
+          '<text x="520" y="' + (ys[i] + 14) + '" text-anchor="middle" fill="var(--sim-text)" font-size="10.5" font-weight="700">' + n.name + '</text>' +
+          '<text x="520" y="' + (ys[i] + 26) + '" text-anchor="middle" fill="' + col + '" font-size="9.5" font-weight="700">' + n.rps + '% RPS · ' + n.conns + '% TCP</text>';
+      });
+      return (
+        '<svg viewBox="0 0 640 185" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect x="16" y="68" width="110" height="48" rx="8" fill="var(--sim-bg)" stroke="#2563eb" stroke-width="2"/>' +
+        '<text x="71" y="96" text-anchor="middle" fill="var(--sim-text)" font-size="11.5" font-weight="700">Clients</text>' +
+        '<line x1="126" y1="92" x2="165" y2="92" stroke="#2563eb" stroke-width="2.5" class="sim-flow-line"/>' +
+        '<rect x="165" y="64" width="130" height="56" rx="9" fill="var(--sim-bg)" stroke="#2563eb" stroke-width="2"/>' +
+        '<text x="230" y="88" text-anchor="middle" fill="var(--sim-text)" font-size="10.5" font-weight="700">Load Balancer</text>' +
+        '<text x="230" y="104" text-anchor="middle" fill="var(--sim-muted)" font-size="9">' + s.lb + '</text>' +
+        lines + boxes +
+        '</svg>'
+      );
+    }
 
     function render() {
       root.innerHTML = "";
@@ -201,7 +453,7 @@
 
       root.appendChild(
         el("div", { className: "sim-header" }, [
-          el("div", { className: "sim-title", text: "Interactive Diagnostic: Why 1 of 4 Instances Runs Hot" }),
+          el("div", { className: "sim-title", text: "Interactive Diagram: Why 1 of 4 Instances Runs Hot" }),
           el("span", { className: badgeClass(s.badge[1]), text: s.badge[0] })
         ])
       );
@@ -215,13 +467,12 @@
         ])
       );
 
-      root.appendChild(el("div", { className: "sim-banner", text: "Clients  \u2192  " + s.lb }));
+      root.appendChild(el("div", { className: "sim-svg-wrap", html: buildSvg(s) }));
 
       var grid = el("div", { className: "sim-nodes sim-nodes--4" });
       s.nodes.forEach(function (n) {
-        var hot = n.rps >= 45;
         grid.appendChild(
-          el("div", { className: "sim-node" + (hot ? " sim-node--hot" : "") }, [
+          el("div", { className: "sim-node" + (n.rps >= 45 ? " sim-node--hot" : "") }, [
             el("div", { className: "sim-node__title", text: n.name }),
             makeMeter("RPS Share", n.rps),
             makeMeter("TCP Conns", n.conns)
@@ -267,12 +518,8 @@
       );
 
       var slider = el("input", {
-        type: "range",
-        min: "5",
-        max: "50",
-        step: "1",
-        value: String(state.pods),
-        className: "sim-range"
+        type: "range", min: "5", max: "50", step: "1",
+        value: String(state.pods), className: "sim-range"
       });
       slider.addEventListener("input", function (e) {
         stopAnim();
@@ -280,36 +527,30 @@
         render();
       });
 
-      var controls = el("div", { className: "sim-controls" }, [
-        makeBtn(state.pooler ? "PgBouncer Pooler: ON" : "PgBouncer Pooler: OFF", state.pooler, function () {
-          state.pooler = !state.pooler;
-          render();
-        }, state.pooler ? "sim-btn--ok" : ""),
-        makeBtn(state.timer ? "Stop Spike" : "Auto-Simulate 5 \u2192 50 Spike", !!state.timer, function () {
-          if (state.timer) {
-            stopAnim();
+      root.appendChild(
+        el("div", { className: "sim-controls" }, [
+          makeBtn(state.pooler ? "PgBouncer Pooler: ON" : "PgBouncer Pooler: OFF", state.pooler, function () {
+            state.pooler = !state.pooler; render();
+          }, state.pooler ? "sim-btn--ok" : ""),
+          makeBtn(state.timer ? "Stop Spike" : "Auto-Simulate 5 \u2192 50 Spike", !!state.timer, function () {
+            if (state.timer) { stopAnim(); render(); return; }
+            state.pods = 5;
             render();
-            return;
-          }
-          state.pods = 5;
-          render();
-          state.timer = setInterval(function () {
-            if (state.pods >= 50) {
-              stopAnim();
+            state.timer = setInterval(function () {
+              if (state.pods >= 50) { stopAnim(); render(); return; }
+              state.pods = Math.min(50, state.pods + 3);
               render();
-              return;
-            }
-            state.pods += 3;
-            if (state.pods > 50) state.pods = 50;
-            render();
-          }, 220);
-        }, "sim-btn--accent")
-      ]);
+            }, 220);
+          }, "sim-btn--accent")
+        ])
+      );
 
-      var sliderRow = el("div", { className: "sim-slider-row" }, [
-        el("label", { html: "Active Kubernetes Pods: <strong>" + state.pods + "</strong> (" + perPod + " conns/pod)" }),
-        slider
-      ]);
+      root.appendChild(
+        el("div", { className: "sim-slider-row" }, [
+          el("label", { html: "Active Kubernetes Pods: <strong>" + state.pods + "</strong> (" + perPod + " conns/pod)" }),
+          slider
+        ])
+      );
 
       var flow = el("div", { className: "sim-flow" }, [
         el("div", { className: "sim-box" }, [
@@ -331,8 +572,6 @@
         ])
       ]);
 
-      root.appendChild(controls);
-      root.appendChild(sliderRow);
       root.appendChild(flow);
       root.appendChild(makeMeter("DB Connection Pool Utilization", dbPct, "(" + dbConns + " / " + maxDbConns + ")"));
       root.appendChild(
@@ -375,11 +614,7 @@
       root.appendChild(
         el("div", { className: "sim-controls" }, [
           makeBtn("Scale Up (+1 Pod)", false, function () {
-            if (state.pods.length >= 6) {
-              state.log = "Reached demo cap of 6 Pods.";
-              render();
-              return;
-            }
+            if (state.pods.length >= 6) { state.log = "Reached demo cap of 6 Pods."; render(); return; }
             var node = state.pods.length % 2 === 0 ? "Node-A" : "Node-B";
             var ver = state.pods[0] ? state.pods[0].ver : "v1";
             state.pods.push({ id: state.nextId++, ver: ver, status: "Running", node: node });
@@ -387,11 +622,7 @@
             render();
           }),
           makeBtn("Scale Down (-1 Pod)", false, function () {
-            if (state.pods.length <= 1) {
-              state.log = "Keeping at least 1 Pod running for availability.";
-              render();
-              return;
-            }
+            if (state.pods.length <= 1) { state.log = "Keeping at least 1 Pod running for availability."; render(); return; }
             state.pods.pop();
             state.log = "Scaled down to " + state.pods.length + " Pods to save compute cost.";
             render();
@@ -464,10 +695,10 @@
       root.innerHTML = "";
       var hours = ["00h", "04h", "08h", "10h", "12h", "14h", "16h", "18h", "20h", "22h"];
       var demand = [20, 18, 45, 72, 80, 76, 70, 52, 30, 22];
-      if (state.promo) demand[5] = 98; // 14h flash promo spike
+      if (state.promo) demand[5] = 98;
 
       var cap = demand.map(function (d, i) {
-        var base = 30; // Reserved baseline
+        var base = 30;
         var sched = (state.scheduled && i >= 2 && i <= 7) ? 75 : base;
         if (!state.hpa) return sched;
         return Math.min(100, Math.max(sched, d + 8));
@@ -510,27 +741,22 @@
         bars.appendChild(
           el("div", { className: "sim-col" }, [
             el("div", { className: "sim-col__bars" }, [
-              el("div", {
-                className: "sim-bar sim-bar--cap",
-                style: "height:" + c + "%;",
-                title: "Provisioned Capacity: " + c + "%"
-              }),
-              el("div", {
-                className: "sim-bar " + (breach ? "sim-bar--err" : "sim-bar--dem"),
-                style: "height:" + d + "%;",
-                title: "Live Demand: " + d + "%"
-              })
+              el("div", { className: "sim-bar sim-bar--cap", style: "height:" + c + "%;", title: "Provisioned Capacity: " + c + "%" }),
+              el("div", { className: "sim-bar " + (breach ? "sim-bar--err" : "sim-bar--dem"), style: "height:" + d + "%;", title: "Live Demand: " + d + "%" })
             ]),
             el("div", { className: "sim-col__lbl", text: h })
           ])
         );
       });
 
-      var legend = el("div", { className: "sim-legend" }, [
-        el("span", { html: '<i class="sim-dot sim-dot--cap"></i> Provisioned Capacity' }),
-        el("span", { html: '<i class="sim-dot sim-dot--dem"></i> Live Traffic Demand' }),
-        el("span", { html: '<i class="sim-dot sim-dot--err"></i> Unserved / Throttled Spike' })
-      ]);
+      root.appendChild(bars);
+      root.appendChild(
+        el("div", { className: "sim-legend" }, [
+          el("span", { html: '<i class="sim-dot sim-dot--cap"></i> Provisioned Capacity' }),
+          el("span", { html: '<i class="sim-dot sim-dot--dem"></i> Live Traffic Demand' }),
+          el("span", { html: '<i class="sim-dot sim-dot--err"></i> Unserved / Throttled Spike' })
+        ])
+      );
 
       var note = overloaded
         ? "Traffic exceeded provisioned capacity! Turn on both Scheduled Pre-Warming (for business hours) and Reactive HPA (for sudden promos)."
@@ -538,24 +764,14 @@
         ? "Reserved capacity covers the overnight baseline, scheduled pre-warming handles 08h\u201318h, and reactive HPA absorbs the 14h promo burst."
         : "Predictable 08h\u201318h business hours are pre-warmed cleanly while off-peak hours stay lean on Reserved Instances.";
 
-      root.appendChild(bars);
-      root.appendChild(legend);
       root.appendChild(el("div", { className: "sim-note", text: note }));
     }
 
     render();
   }
 
-  function makeBtn(label, active, onClick, extraCls) {
-    return el("button", {
-      type: "button",
-      className: "sim-btn" + (active ? " sim-btn--active" : "") + (extraCls ? " " + extraCls : ""),
-      text: label,
-      onClick: onClick
-    });
-  }
-
   function mountAll() {
+    injectStyles();
     var map = {
       "cpu-mem-sim": initCpuMemSim,
       "lb-imbalance-sim": initLbImbalanceSim,
