@@ -52,6 +52,8 @@ nav:
       - K8s DB Connection Storm: scaling-scenarios/k8s-db-connection-storm.md
       - Why Kubernetes Pods: scaling-scenarios/why-k8s-pods.md
       - Hybrid Scaling Strategy: scaling-scenarios/hybrid-scaling-strategy.md
+  - Limitations of Microservices:
+      - Scaling a Heavy Reporting Module: limitations-of-microservices/monolith-reporting-scaling.md
   - 10K to 100M Blueprint:
       - Overview: platform-10k-to-100m/overview.md
       - Capacity Model: platform-10k-to-100m/capacity-model.md

@@ -12,6 +12,12 @@ A structured, growing handbook of real-world system design questions, trade-offs
 | 4 | [Why Use Kubernetes Pods for Applications?](scaling-scenarios/why-k8s-pods.md) | Pods wrap containers with shared networking/storage, enabling scaling, self-healing, and rolling updates. |
 | 5 | [Business-Hour Peaks + Promo Spikes](scaling-scenarios/hybrid-scaling-strategy.md) | Layer capacity planning, vertical right-sizing, scheduled pre-warming, and reactive HPA. |
 
+## Limitations of Microservices
+
+| # | Question | Core Takeaway |
+| :-: | :--- | :--- |
+| 1 | [Scaling One Heavy Module in a Monolith](limitations-of-microservices/monolith-reporting-scaling.md) | Isolate reporting via a dedicated app pool, L7 path routing, read replicas, caching, and async export queues before splitting into microservices. |
+
 ## 10K → 100M Platform Blueprint
 
 Start with the [5-Stage Evolution Overview](platform-10k-to-100m/overview.md), review the [Capacity Estimation Model](platform-10k-to-100m/capacity-model.md), and inspect every stage from [10K users](platform-10k-to-100m/stages/stage-1-10k.md) up to [100M multi-region cells](platform-10k-to-100m/stages/stage-5-100m.md).
