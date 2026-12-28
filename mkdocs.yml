@@ -1,6 +1,6 @@
-site_name: The Daily System Design Interview
+site_name: System Design Basics
 site_description: Practical system design revision notes, scaling scenarios, architecture patterns, and 10K-to-100M blueprints.
-site_url: https://sys-arch-design.github.io/the-daily-system-design-interview/
+site_url: https://sys-arch-design.github.io/system-design-basics/
 
 theme:
   name: material
@@ -68,16 +68,15 @@ nav:
       - K8s DB Connection Storm: scaling-scenarios/k8s-db-connection-storm.md
       - Why Kubernetes Pods: scaling-scenarios/why-k8s-pods.md
       - Hybrid Scaling Strategy: scaling-scenarios/hybrid-scaling-strategy.md
-  - 10K to 100M Blueprint:
-      - Overview: platform-10k-to-100m/overview.md
-      - Capacity Model: platform-10k-to-100m/capacity-model.md
-      - Workload Stages:
-          - Stage 1 (10K Users): platform-10k-to-100m/stages/stage-1-10k.md
-          - Stage 2 (100K Users): platform-10k-to-100m/stages/stage-2-100k.md
-          - Stage 3 (1M Users): platform-10k-to-100m/stages/stage-3-1m.md
-          - Stage 4 (10M Users): platform-10k-to-100m/stages/stage-4-10m.md
-          - Stage 5 (100M Users): platform-10k-to-100m/stages/stage-5-100m.md
-      - Scaling Thresholds: platform-10k-to-100m/thresholds.md
-      - FinOps & Guardrails: platform-10k-to-100m/finops-guardrails.md
-  - Hosting & Ops:
-      - GitHub Pages & CI/CD: hosting/github-pages-ci.md
+      - 10K to 100M Blueprint:
+          - Overview: platform-10k-to-100m/overview.md
+          - Capacity Model: platform-10k-to-100m/capacity-model.md
+          - Workload Stages:
+              - Stage 1 (10K Users): platform-10k-to-100m/stages/stage-1-10k.md
+              - Stage 2 (100K Users): platform-10k-to-100m/stages/stage-2-100k.md
+              - Stage 3 (1M Users): platform-10k-to-100m/stages/stage-3-1m.md
+              - Stage 4 (10M Users): platform-10k-to-100m/stages/stage-4-10m.md
+              - Stage 5 (100M Users): platform-10k-to-100m/stages/stage-5-100m.md
+          - Scaling Thresholds: platform-10k-to-100m/thresholds.md
+          - FinOps & Guardrails: platform-10k-to-100m/finops-guardrails.md
+

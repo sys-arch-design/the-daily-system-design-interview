@@ -41,7 +41,7 @@ Deploy the **exact same monolith binary/container** into two separate compute po
 - **Core Pool:** Handles Modules 1–9 (`/orders/*`, `/users/*`, `/payments/*`) with predictable, compact scaling (e.g., 2–4 pods).
 - **Reporting Pool:** Handles `/reports/*` with higher CPU/memory limits and an independent Horizontal Pod Autoscaler (HPA).
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_1_deployment_pools.html" height="530" loading="lazy" title="Interactive Diagram: Role-Based Deployment Pools"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_1_deployment_pools.html" height="530" title="Interactive Diagram: Role-Based Deployment Pools"></iframe>
 
 - **Why it works:** Applies the **Bulkhead Pattern** at the compute layer with zero code rewrite—reporting CPU spikes can never starve core transactional endpoints.
 - **Guardrail:** Disable background cron jobs on the Reporting Pool (via environment flags) so scheduled tasks do not run twice.
@@ -56,7 +56,7 @@ Scaling application pods alone will crash the primary database if reporting runs
 - Point `Pool B` at a **Read Replica** (or analytical replica) updated asynchronously from the Primary OLTP database.
 - Enforce a strict **statement timeout** (for example, `15s`) on `Pool B` so runaway ad-hoc queries are canceled automatically.
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_2_read_replicas.html" height="500" loading="lazy" title="Interactive Diagram: Read Replica and Connection Pool Isolation"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_2_read_replicas.html" height="500" title="Interactive Diagram: Read Replica and Connection Pool Isolation"></iframe>
 
 - **Why it works:** Applies the **Bulkhead Pattern** at the database layer—protecting the primary database's buffer cache and write locks so checkout P99 latency stays flat (~42 ms) even during peak reporting hours.
 - **Trade-off:** Reporting tolerates seconds of replication lag; confirm with stakeholders that near-real-time consistency is acceptable.
@@ -70,7 +70,7 @@ Most reporting traffic repeats the same date ranges, executive dashboards, and r
 - **Redis / Edge Cache:** Cache serialized report payloads keyed by `(tenant_id, report_type, date_range, filters)` with a short TTL (e.g., 5–15 minutes).
 - **Materialized Views / Summary Tables:** Pre-aggregate expensive multi-table joins into daily or hourly rollup tables refreshed on a schedule or incrementally.
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_3_cache_materialized_views.html" height="515" loading="lazy" title="Interactive Diagram: Caching and Materialized Views"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_3_cache_materialized_views.html" height="515" title="Interactive Diagram: Caching and Materialized Views"></iframe>
 
 - **Why it works:** Moving from raw 3,200 ms table scans to an 80% Redis hit rate (~5 ms) plus 45 ms materialized view fallbacks drops average latency to ~13 ms and offloads 80% of database queries.
 
@@ -83,7 +83,7 @@ Large CSV, Excel, or PDF exports can take 15–45 seconds to generate. Running t
 - **Decouple request from execution:** `POST /reports/export` enqueues a job into a **Message Queue** (SQS, Kafka, or RabbitMQ) and immediately returns `202 Accepted` (~38 ms).
 - **Dedicated Worker Pool:** Background workers (running the same monolith codebase in worker mode) pull jobs at a controlled concurrency, query the Read Replica, write the finished file to **Object Storage (S3)**, and notify the user with a signed download URL.
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_4_async_report_queue.html" height="505" loading="lazy" title="Interactive Diagram: Asynchronous Report Queue and Dedicated Workers"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_4_async_report_queue.html" height="505" title="Interactive Diagram: Asynchronous Report Queue and Dedicated Workers"></iframe>
 
 - **Why it works:** Acts as a **Thread-Pool Bulkhead**—absorbing 80–200 concurrent export spikes with 0% HTTP `504` errors while keeping web server threads free for core user traffic.
 
@@ -97,7 +97,7 @@ Only if the reporting module still outgrows shared release cycles, needs a speci
 - Sync operational changes from the monolith database via **Change Data Capture (CDC)** or domain events into the new reporting service's OLAP store.
 - Shift traffic gradually (`0% → 25% Canary → 50% Dual-Run → 100% Extracted`) with instant rollback at the gateway, then retire the legacy reporting code from the monolith.
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_5_strangler_fig_extraction.html" height="525" loading="lazy" title="Interactive Diagram: Targeted Strangler Fig Extraction"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/lever_5_strangler_fig_extraction.html" height="525" title="Interactive Diagram: Targeted Strangler Fig Extraction"></iframe>
 
 ---
 

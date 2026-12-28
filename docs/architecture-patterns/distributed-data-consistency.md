@@ -27,7 +27,7 @@ Without 2PC, two failure traps appear:
 2. **Dual-write & retry bugs:** `Order Service` commits to `Orders DB` and crashes *before* publishing an event to Kafka (a **lost event**), or Kafka retries a message after a timeout and charges the customer twice (**duplicate processing**).
 
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/distributed_consistency_problem.html" height="515" loading="lazy" title="Interactive Diagram: The Distributed Consistency Problem"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/distributed_consistency_problem.html" height="515" title="Interactive Diagram: The Distributed Consistency Problem"></iframe>
 
 ---
 
@@ -41,9 +41,9 @@ Without 2PC, two failure traps appear:
     - **Orchestration:** A central **Saga Orchestrator** sends explicit commands (`CreateOrder`, `ChargePayment`, `CancelOrder`). Best for complex 3+ step flows.
     - **Choreography:** Services react to each other's domain events (`OrderCreated → PaymentFailed → OrderCancelled`) over a broker like Kafka. Simpler for 2–3 services, harder to trace as workflows grow.
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/saga_phone_order_autoplayer.html" height="445" loading="lazy" title="Auto-Playing Saga Walkthrough: Buying a ₹10,000 Phone"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/saga_phone_order_autoplayer.html" height="445" title="Auto-Playing Saga Walkthrough: Buying a ₹10,000 Phone"></iframe>
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/saga_pattern_simulator.html" height="510" loading="lazy" title="Interactive Diagram: Saga Pattern Simulator"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/saga_pattern_simulator.html" height="510" title="Interactive Diagram: Saga Pattern Simulator"></iframe>
 
 ---
 
@@ -56,7 +56,7 @@ Without 2PC, two failure traps appear:
     2. Either both rows commit or neither commits.
     3. A separate relay process—typically **Change Data Capture (CDC)** like **Debezium** tailing the database WAL—reads new `outbox_events` rows and publishes them to Kafka reliably.
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/transactional_outbox_pattern.html" height="505" loading="lazy" title="Interactive Diagram: Transactional Outbox Pattern"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/transactional_outbox_pattern.html" height="505" title="Interactive Diagram: Transactional Outbox Pattern"></iframe>
 
 ---
 
@@ -69,7 +69,7 @@ Without 2PC, two failure traps appear:
     2. `Payment Service` keeps a `processed_events` table with a `UNIQUE(event_id)` constraint in `Payments DB`.
     3. Inside **one local transaction**, `Payment Service` inserts `evt-901` into `processed_events` and records the $50 charge. Retries hit the `UNIQUE` constraint and safely no-op without charging again.
 
-<iframe class="interactive-viz-frame" src="../../assets/interactive/idempotent_consumer_retry.html" height="475" loading="lazy" title="Interactive Diagram: Idempotent Consumer and Deduplication"></iframe>
+<iframe class="interactive-viz-frame" src="../../assets/interactive/idempotent_consumer_retry.html" height="475" title="Interactive Diagram: Idempotent Consumer and Deduplication"></iframe>
 
 ---
 

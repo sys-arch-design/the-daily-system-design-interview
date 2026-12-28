@@ -1,12 +1,34 @@
 (function () {
   const STORAGE_KEY = "mkdocs-sidebar-collapsed";
+  let hidePeekTimer = null;
 
   function applyCollapsedState(collapsed) {
     document.body.classList.toggle("sidebar-collapsed", collapsed);
+    if (!collapsed) {
+      document.body.classList.remove("sidebar-peek");
+    }
     const input = document.getElementById("nav-collapse-switch-input");
     if (input) {
       input.checked = !collapsed;
     }
+  }
+
+  function openPeek() {
+    if (!document.body.classList.contains("sidebar-collapsed")) return;
+    if (hidePeekTimer) {
+      clearTimeout(hidePeekTimer);
+      hidePeekTimer = null;
+    }
+    document.body.classList.add("sidebar-peek");
+  }
+
+  function scheduleClosePeek() {
+    if (!document.body.classList.contains("sidebar-collapsed")) return;
+    if (hidePeekTimer) clearTimeout(hidePeekTimer);
+    hidePeekTimer = setTimeout(function () {
+      document.body.classList.remove("sidebar-peek");
+      hidePeekTimer = null;
+    }, 180);
   }
 
   function highlightQuestions() {
@@ -33,12 +55,21 @@
     });
   }
 
+  function bindSidebarHover() {
+    const sidebar = document.querySelector(".md-sidebar--primary");
+    if (sidebar && !sidebar.dataset.peekBound) {
+      sidebar.dataset.peekBound = "true";
+      sidebar.addEventListener("mouseenter", openPeek);
+      sidebar.addEventListener("mouseleave", scheduleClosePeek);
+    }
+  }
+
   function initSidebarToggle() {
     if (!document.getElementById("nav-collapse-switch")) {
       const label = document.createElement("label");
       label.id = "nav-collapse-switch";
       label.className = "nav-switch-floating";
-      label.title = "Toggle left navigation sidebar";
+      label.title = "Hover to peek · Click to pin/unpin sidebar";
       label.setAttribute("aria-label", "Toggle left navigation sidebar");
 
       const input = document.createElement("input");
@@ -55,11 +86,15 @@
         applyCollapsedState(collapsed);
       });
 
+      label.addEventListener("mouseenter", openPeek);
+      label.addEventListener("mouseleave", scheduleClosePeek);
+
       label.appendChild(input);
       label.appendChild(slider);
       document.body.appendChild(label);
     }
 
+    bindSidebarHover();
     const saved = localStorage.getItem(STORAGE_KEY) === "true";
     applyCollapsedState(saved);
     highlightQuestions();
