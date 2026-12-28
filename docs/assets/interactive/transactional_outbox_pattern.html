@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2. Transactional Outbox Pattern</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .top-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.2s ease, stroke 0.2s ease; }
+    .node-box.is-focal { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.5; }
+    .node-box.is-ok { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.5; }
+    .node-box.is-fail { fill: var(--error-container); stroke: var(--error); stroke-width: 1.5; }
+    .edge-main { fill: none; stroke: var(--on-surface); stroke-width: 1.4; stroke-dasharray: 0 4; marker-end: url(#caret-o2); }
+    .edge-ok { fill: none; stroke: var(--positive); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-o2-green); }
+    .edge-fail { fill: none; stroke: var(--error); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-o2-red); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 16px; font-weight: 500; margin-top: 2px; }
+    .kpi-lbl { font-size: 12px; color: var(--on-surface-variant); }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="top-bar">
+      <div class="lumi-segmented-group" role="group" aria-label="Publishing pattern">
+        <button type="button" class="lumi-segmented-btn" id="btn-dual" style="white-space: nowrap;">Naive Dual-Write</button>
+        <button type="button" class="lumi-segmented-btn is-active" id="btn-outbox" style="white-space: nowrap;">Transactional Outbox</button>
+      </div>
+      <button type="button" class="lumi-chip is-active" id="btn-crash" aria-pressed="true">Simulate Crash After DB Commit</button>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 218" role="img" aria-label="Naive dual-write failure versus Transactional Outbox reliability">
+        <defs>
+          <marker id="caret-o2" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-o2-green" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--positive)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-o2-red" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--error)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect id="box-svc" class="node-box is-focal" x="14" y="66" width="130" height="74" rx="20"/>
+        <text x="79" y="93" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Order Service</text>
+        <text id="txt-svc-sub" x="79" y="115" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Crashes after TX</text>
+
+        <line class="edge-ok" x1="152" y1="103" x2="188" y2="103"/>
+
+        <rect id="box-db" class="node-box is-ok" x="196" y="20" width="160" height="168" rx="20"/>
+        <text x="276" y="42" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Orders DB</text>
+        <text id="txt-tx-sub" x="276" y="62" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">1 Local ACID TX</text>
+
+        <rect class="node-box" x="210" y="78" width="132" height="42" rx="16"/>
+        <text x="276" y="99" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">orders table</text>
+
+        <g id="group-outbox-tbl">
+          <rect class="node-box is-focal" x="210" y="130" width="132" height="44" rx="16"/>
+          <text x="276" y="152" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">outbox_events</text>
+        </g>
+
+        <path id="edge-dual-kafka" class="edge-fail" d="M 79 60 L 79 12 L 478 12 L 478 58" style="display: none;"/>
+        <rect id="pill-lost" data-role="edge-pill" x="216" y="2" width="124" height="20" rx="10" fill="var(--error-container)" style="display: none;"/>
+        <text id="txt-lost" x="278" y="12" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)" style="display: none;">Event Lost!</text>
+
+        <line id="edge-cdc" class="edge-ok" x1="364" y1="152" x2="404" y2="152"/>
+        <rect id="pill-cdc" data-role="edge-pill" x="358" y="114" width="60" height="20" rx="10" fill="var(--accent-container)"/>
+        <text id="txt-cdc" x="388" y="124" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">CDC</text>
+
+        <rect id="box-broker" class="node-box is-ok" x="412" y="66" width="134" height="106" rx="20"/>
+        <text x="479" y="100" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Kafka / Broker</text>
+        <text id="txt-broker-sub" x="479" y="124" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Event Delivered</text>
+        <text id="txt-broker-sub2" x="479" y="144" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Payment Triggered</text>
+      </svg>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">DB vs. Event Broker Sync</div>
+        <div class="kpi-val" id="kpi-sync">Guaranteed Atomic</div>
+      </div>
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Lost Events on Crash</div>
+        <div class="kpi-val" id="kpi-lost">0 (CDC replays)</div>
+      </div>
+    </div>
+
+    <div class="lumi-summary-card">
+      <div class="lumi-body-s" id="outbox-note" style="color: var(--on-surface-variant);">Even if Order Service crashes immediately after committing, both the order row and outbox_events row committed atomically—Debezium CDC still delivers the event to Kafka.</div>
+    </div>
+  </div>
+
+  <script>
+    let state = { mode: 'outbox', crash: true };
+
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+
+    function render() {
+      const isOutbox = state.mode === 'outbox';
+      const isCrash = state.crash;
+
+      document.getElementById('btn-dual').classList.toggle('is-active', !isOutbox);
+      document.getElementById('btn-outbox').classList.toggle('is-active', isOutbox);
+      document.getElementById('btn-crash').classList.toggle('is-active', isCrash);
+      document.getElementById('btn-crash').setAttribute('aria-pressed', isCrash ? 'true' : 'false');
+
+      document.getElementById('box-svc').setAttribute('class', isCrash ? 'node-box is-fail' : 'node-box is-focal');
+      document.getElementById('txt-svc-sub').textContent = isCrash ? 'Crashes after TX' : 'Healthy process';
+
+      document.getElementById('group-outbox-tbl').style.display = isOutbox ? '' : 'none';
+      document.getElementById('edge-cdc').style.display = isOutbox ? '' : 'none';
+      document.getElementById('pill-cdc').style.display = isOutbox ? '' : 'none';
+      document.getElementById('txt-cdc').style.display = isOutbox ? '' : 'none';
+
+      document.getElementById('edge-dual-kafka').style.display = isOutbox ? 'none' : '';
+      document.getElementById('edge-dual-kafka').setAttribute('class', (!isOutbox && isCrash) ? 'edge-fail' : 'edge-ok');
+      document.getElementById('pill-lost').style.display = (!isOutbox && isCrash) ? '' : 'none';
+      document.getElementById('txt-lost').style.display = (!isOutbox && isCrash) ? '' : 'none';
+
+      const broken = !isOutbox && isCrash;
+      document.getElementById('box-broker').setAttribute('class', broken ? 'node-box is-fail' : 'node-box is-ok');
+      document.getElementById('txt-tx-sub').textContent = isOutbox ? '1 Local ACID TX' : 'Order row only';
+      document.getElementById('txt-broker-sub').textContent = broken ? 'Never Received!' : 'Event Delivered';
+      document.getElementById('txt-broker-sub2').textContent = broken ? 'Zombie Order!' : 'Payment Triggered';
+
+      document.getElementById('kpi-sync').textContent = broken ? 'Split-Brain (Broken)' : (isOutbox ? 'Guaranteed Atomic' : 'OK (Until Crash)');
+      document.getElementById('kpi-lost').textContent = broken ? '1 Lost Event' : (isOutbox ? '0 (CDC replays)' : '0 (No Crash)');
+      document.getElementById('outbox-note').textContent = isOutbox
+        ? 'Even if Order Service crashes immediately after committing, both the order row and outbox_events row committed atomically—Debezium CDC still delivers the event to Kafka.'
+        : (isCrash
+          ? 'Dual-write bug: Orders DB saved the order, then the app crashed before publishing to Kafka. Payment Service never learns the order exists.'
+          : 'When nothing crashes, naive dual-write appears to work—hiding a silent data-corruption bug that surfaces under network blips or pod restarts.');
+    }
+
+    document.getElementById('btn-dual').addEventListener('click', () => {
+      state.mode = 'dual';
+      render();
+      saveVault({ outboxMode: state.mode, crashAfterCommit: state.crash });
+    });
+    document.getElementById('btn-outbox').addEventListener('click', () => {
+      state.mode = 'outbox';
+      render();
+      saveVault({ outboxMode: state.mode, crashAfterCommit: state.crash });
+    });
+    document.getElementById('btn-crash').addEventListener('click', () => {
+      state.crash = !state.crash;
+      render();
+      saveVault({ outboxMode: state.mode, crashAfterCommit: state.crash });
+    });
+
+    hydrateVault(s => {
+      if (s.outboxMode === 'dual' || s.outboxMode === 'outbox') state.mode = s.outboxMode;
+      if (typeof s.crashAfterCommit === 'boolean') state.crash = s.crashAfterCommit;
+    }, render);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>

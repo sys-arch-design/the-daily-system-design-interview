@@ -174,3 +174,36 @@ html, body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.lumi-btn {
+  appearance: none;
+  border: 1px solid var(--stroke-default);
+  background: var(--surface-container);
+  color: var(--on-surface);
+  padding: 7px 14px;
+  border-radius: var(--r-full);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.lumi-btn:hover {
+  background: var(--surface-container-high);
+}
+
+.lumi-btn--small {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+.lumi-btn--tonal {
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
+.lumi-btn--accent {
+  background: var(--accent-container);
+  border-color: var(--primary);
+  color: var(--on-surface);
+}

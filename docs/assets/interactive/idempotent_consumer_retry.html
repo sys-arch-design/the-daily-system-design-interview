@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3. Idempotent Consumer &amp; Deduplication</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .top-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.2s ease, stroke 0.2s ease; }
+    .node-box.is-focal { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.5; }
+    .node-box.is-ok { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.5; }
+    .node-box.is-fail { fill: var(--error-container); stroke: var(--error); stroke-width: 1.5; }
+    .edge-blue { fill: none; stroke: var(--primary); stroke-width: 1.8; stroke-dasharray: 4 4; marker-end: url(#caret-i3-blue); }
+    .edge-ok { fill: none; stroke: var(--positive); stroke-width: 1.8; stroke-dasharray: 4 4; marker-end: url(#caret-i3-green); }
+    .edge-fail { fill: none; stroke: var(--error); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-i3-red); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .kpi-lbl { font-size: 12px; color: var(--on-surface-variant); }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="top-bar">
+      <div class="lumi-segmented-group" role="group" aria-label="Idempotency protection">
+        <button type="button" class="lumi-segmented-btn" id="btn-unsafe" style="white-space: nowrap;">No Idempotency</button>
+        <button type="button" class="lumi-segmented-btn is-active" id="btn-safe" style="white-space: nowrap;">Idempotent Guard</button>
+      </div>
+      <button type="button" class="lumi-btn lumi-btn--accent lumi-btn--small" id="btn-retry">Send Duplicate Retry</button>
+      <button type="button" class="lumi-btn lumi-btn--tonal lumi-btn--small" id="btn-reset">Reset</button>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 188" role="img" aria-label="Idempotent consumer deduplicating retried payment events">
+        <defs>
+          <marker id="caret-i3-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-i3-green" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--positive)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-i3-red" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--error)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect class="node-box" x="12" y="50" width="132" height="78" rx="20"/>
+        <text x="78" y="77" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Kafka Retry</text>
+        <text id="txt-deliveries" x="78" y="99" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" font-family="var(--ff-mono)" font-style="italic" fill="var(--on-surface-variant)">evt-901 (×2)</text>
+
+        <line class="edge-blue" x1="152" y1="89" x2="188" y2="89"/>
+
+        <rect id="box-guard" class="node-box is-focal" x="196" y="42" width="154" height="94" rx="20"/>
+        <text x="273" y="70" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Payment Consumer</text>
+        <text id="txt-guard-sub" x="273" y="93" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Checks evt-901</text>
+        <text id="txt-guard-act" x="273" y="114" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Duplicate skipped</text>
+
+        <line id="edge-charge" class="edge-ok" x1="358" y1="89" x2="394" y2="89"/>
+
+        <rect id="box-db" class="node-box is-ok" x="402" y="42" width="146" height="94" rx="20"/>
+        <text x="475" y="70" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Payments DB</text>
+        <text id="txt-db-bal" x="475" y="94" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">Charged: $50</text>
+        <text id="txt-db-key" x="475" y="114" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Key: evt-901 saved</text>
+      </svg>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Deliveries of evt-901</div>
+        <div class="kpi-val" id="kpi-deliv">2 deliveries</div>
+      </div>
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Total Customer Charged</div>
+        <div class="kpi-val" id="kpi-charged">$50 (Correct)</div>
+      </div>
+    </div>
+
+    <div class="lumi-summary-card">
+      <div class="lumi-body-s" id="idem-note" style="color: var(--on-surface-variant);">Insert into processed_events(event_id) in the same local transaction as the payment charge. Retries hit the UNIQUE constraint and safely no-op.</div>
+    </div>
+  </div>
+
+  <script>
+    let state = { safe: true, deliveries: 2 };
+
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+
+    function render() {
+      const isSafe = state.safe;
+      const n = state.deliveries;
+      const charged = isSafe ? 50 : n * 50;
+      const overcharged = !isSafe && n > 1;
+
+      document.getElementById('btn-safe').classList.toggle('is-active', isSafe);
+      document.getElementById('btn-unsafe').classList.toggle('is-active', !isSafe);
+
+      document.getElementById('txt-deliveries').textContent = `evt-901 (×${n})`;
+      document.getElementById('box-guard').setAttribute('class', overcharged ? 'node-box is-fail' : 'node-box is-focal');
+      document.getElementById('txt-guard-sub').textContent = isSafe ? 'UNIQUE(event_id)' : 'No dedup check';
+      document.getElementById('txt-guard-act').textContent = isSafe
+        ? (n > 1 ? 'Duplicate skipped' : 'First run committed')
+        : (n > 1 ? 'Charged again!' : 'Charged once');
+
+      document.getElementById('edge-charge').setAttribute('class', overcharged ? 'edge-fail' : 'edge-ok');
+      document.getElementById('box-db').setAttribute('class', overcharged ? 'node-box is-fail' : 'node-box is-ok');
+      document.getElementById('txt-db-bal').textContent = `Charged: $${charged}`;
+      document.getElementById('txt-db-key').textContent = isSafe ? 'Key: evt-901 saved' : `${n} charge rows!`;
+
+      document.getElementById('kpi-deliv').textContent = `${n} ${n === 1 ? 'delivery' : 'deliveries'}`;
+      document.getElementById('kpi-charged').textContent = overcharged ? `$${charged} (Overcharged!)` : `$${charged} (Correct)`;
+      document.getElementById('idem-note').textContent = isSafe
+        ? 'Insert into processed_events(event_id) in the same local transaction as the payment charge. Retries hit the UNIQUE constraint and safely no-op.'
+        : 'Without an idempotency key, at-least-once delivery from Kafka or HTTP retries charges the customer multiple times for the exact same order.';
+    }
+
+    document.getElementById('btn-safe').addEventListener('click', () => {
+      state.safe = true;
+      render();
+      saveVault({ idempotent: state.safe, deliveries: state.deliveries });
+    });
+    document.getElementById('btn-unsafe').addEventListener('click', () => {
+      state.safe = false;
+      render();
+      saveVault({ idempotent: state.safe, deliveries: state.deliveries });
+    });
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      state.deliveries = Math.min(6, state.deliveries + 1);
+      render();
+      saveVault({ idempotent: state.safe, deliveries: state.deliveries });
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.deliveries = 1;
+      render();
+      saveVault({ idempotent: state.safe, deliveries: state.deliveries });
+    });
+
+    hydrateVault(s => {
+      if (typeof s.idempotent === 'boolean') state.safe = s.idempotent;
+      if (typeof s.deliveries === 'number' && s.deliveries >= 1 && s.deliveries <= 6) state.deliveries = Math.round(s.deliveries);
+    }, render);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>

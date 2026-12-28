@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1. Saga Pattern Simulator</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .controls-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.25s ease, stroke 0.25s ease; }
+    .node-box.is-active { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.75; }
+    .node-box.is-ok { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.5; }
+    .node-box.is-fail { fill: var(--error-container); stroke: var(--error); stroke-width: 1.5; }
+    .edge-fwd { fill: none; stroke: var(--on-surface); stroke-width: 1.4; stroke-dasharray: 0 4; marker-end: url(#caret-s1); }
+    .edge-fwd.is-hot { stroke: var(--primary); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-s1-blue); }
+    .edge-comp { fill: none; stroke: var(--error); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-s1-red); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 16px; font-weight: 500; margin-top: 2px; }
+    .kpi-lbl { font-size: 12px; color: var(--on-surface-variant); }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="controls-row">
+      <div class="lumi-segmented-group" role="group" aria-label="Saga coordination style">
+        <button type="button" class="lumi-segmented-btn is-active" id="btn-orch" style="white-space: nowrap;">Orchestration</button>
+        <button type="button" class="lumi-segmented-btn" id="btn-chor" style="white-space: nowrap;">Choreography</button>
+      </div>
+      <div class="lumi-segmented-group" role="group" aria-label="Transaction outcome">
+        <button type="button" class="lumi-segmented-btn" id="btn-ok" style="white-space: nowrap;">Success Path</button>
+        <button type="button" class="lumi-segmented-btn is-active" id="btn-fail" style="white-space: nowrap;">Payment Fails</button>
+      </div>
+      <button type="button" class="lumi-btn lumi-btn--tonal lumi-btn--small" id="btn-replay">Replay</button>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 228" role="img" aria-label="Saga pattern local transactions and compensating rollback">
+        <defs>
+          <marker id="caret-s1" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-s1-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-s1-red" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--error)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect id="box-coord" class="node-box is-active" x="176" y="10" width="208" height="54" rx="27"/>
+        <text id="txt-coord-title" x="280" y="30" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Saga Orchestrator</text>
+        <text id="txt-coord-sub" x="280" y="48" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Sends commands</text>
+
+        <path id="edge-1" class="edge-fwd" d="M 212 68 L 106 112"/>
+        <path id="edge-2" class="edge-fwd" d="M 348 68 L 454 112"/>
+        <line id="edge-direct" class="edge-fwd" x1="204" y1="154" x2="356" y2="154" style="display: none;"/>
+        <path id="edge-comp" class="edge-comp" d="M 356 176 Q 280 212 204 176" style="display: none;"/>
+
+        <rect id="pill-comp" data-role="edge-pill" x="206" y="198" width="148" height="20" rx="10" fill="var(--error-container)" style="display: none;"/>
+        <text id="txt-comp" x="280" y="208" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)" style="display: none;">Compensate: Cancel</text>
+
+        <rect id="box-order" class="node-box" x="16" y="118" width="180" height="72" rx="20"/>
+        <text x="106" y="144" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Order Service</text>
+        <text id="txt-order-state" x="106" y="166" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Status: PENDING</text>
+
+        <rect id="box-pay" class="node-box" x="364" y="118" width="180" height="72" rx="20"/>
+        <text x="454" y="144" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Payment Service</text>
+        <text id="txt-pay-state" x="454" y="166" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Status: IDLE</text>
+      </svg>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Current Step</div>
+        <div class="kpi-val" id="kpi-step">Step 1 of 3</div>
+      </div>
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Final Consistency State</div>
+        <div class="kpi-val" id="kpi-state">In progress...</div>
+      </div>
+    </div>
+
+    <div class="lumi-summary-card">
+      <div class="lumi-body-s" id="step-note" style="color: var(--on-surface-variant);">Order Service commits a local PENDING order without holding any lock on Payments DB.</div>
+    </div>
+  </div>
+
+  <script>
+    let state = { style: 'orch', outcome: 'fail' };
+    let stepIdx = 0;
+    let timer = null;
+
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+
+    function applyStep() {
+      const isOrch = state.style === 'orch';
+      const isFail = state.outcome === 'fail';
+
+      document.getElementById('btn-orch').classList.toggle('is-active', isOrch);
+      document.getElementById('btn-chor').classList.toggle('is-active', !isOrch);
+      document.getElementById('btn-ok').classList.toggle('is-active', !isFail);
+      document.getElementById('btn-fail').classList.toggle('is-active', isFail);
+
+      document.getElementById('txt-coord-title').textContent = isOrch ? 'Saga Orchestrator' : 'Event Broker (Kafka)';
+      document.getElementById('txt-coord-sub').textContent = isOrch ? 'Central command coordinator' : 'Pub/Sub domain events';
+      document.getElementById('edge-1').style.display = isOrch ? '' : 'none';
+      document.getElementById('edge-2').style.display = isOrch ? '' : 'none';
+      document.getElementById('edge-direct').style.display = isOrch ? 'none' : '';
+
+      const boxOrder = document.getElementById('box-order');
+      const boxPay = document.getElementById('box-pay');
+      const edgeComp = document.getElementById('edge-comp');
+      const pillComp = document.getElementById('pill-comp');
+      const txtComp = document.getElementById('txt-comp');
+
+      edgeComp.style.display = 'none';
+      pillComp.style.display = 'none';
+      txtComp.style.display = 'none';
+      document.getElementById('edge-1').setAttribute('class', 'edge-fwd');
+      document.getElementById('edge-2').setAttribute('class', 'edge-fwd');
+      document.getElementById('edge-direct').setAttribute('class', 'edge-fwd');
+
+      if (stepIdx === 0) {
+        boxOrder.setAttribute('class', 'node-box is-active');
+        boxPay.setAttribute('class', 'node-box');
+        document.getElementById('edge-1').setAttribute('class', 'edge-fwd is-hot');
+        document.getElementById('txt-order-state').textContent = 'Local TX: PENDING';
+        document.getElementById('txt-pay-state').textContent = 'Waiting...';
+        document.getElementById('kpi-step').textContent = 'Step 1 of 3';
+        document.getElementById('kpi-state').textContent = 'Order Pending';
+        document.getElementById('step-note').textContent = '1. Order Service commits a local PENDING order in Orders DB (no distributed lock held).';
+      } else if (stepIdx === 1) {
+        boxOrder.setAttribute('class', 'node-box is-ok');
+        boxPay.setAttribute('class', isFail ? 'node-box is-fail' : 'node-box is-ok');
+        document.getElementById('edge-2').setAttribute('class', 'edge-fwd is-hot');
+        document.getElementById('edge-direct').setAttribute('class', 'edge-fwd is-hot');
+        document.getElementById('txt-order-state').textContent = 'Local TX: PENDING';
+        document.getElementById('txt-pay-state').textContent = isFail ? 'DECLINED (Failed)' : 'CHARGED ($50)';
+        document.getElementById('kpi-step').textContent = 'Step 2 of 3';
+        document.getElementById('kpi-state').textContent = isFail ? 'Payment Failed' : 'Payment Charged';
+        document.getElementById('step-note').textContent = isFail
+          ? '2. Payment Service declines the card and emits PaymentFailed—triggering a compensating rollback.'
+          : '2. Payment Service commits the charge locally in Payments DB and emits PaymentSucceeded.';
+      } else {
+        if (isFail) {
+          boxOrder.setAttribute('class', 'node-box is-fail');
+          boxPay.setAttribute('class', 'node-box is-fail');
+          edgeComp.style.display = '';
+          pillComp.style.display = '';
+          txtComp.style.display = '';
+          document.getElementById('txt-order-state').textContent = 'Compensated: CANCELLED';
+          document.getElementById('txt-pay-state').textContent = 'No Charge ($0)';
+          document.getElementById('kpi-step').textContent = 'Step 3 of 3 (Done)';
+          document.getElementById('kpi-state').textContent = 'Consistent (Rolled Back)';
+          document.getElementById('step-note').textContent = '3. Order Service runs a compensating transaction setting Order = CANCELLED. Both databases are consistent without 2PC.';
+        } else {
+          boxOrder.setAttribute('class', 'node-box is-ok');
+          boxPay.setAttribute('class', 'node-box is-ok');
+          document.getElementById('txt-order-state').textContent = 'Final: CONFIRMED';
+          document.getElementById('txt-pay-state').textContent = 'Final: CHARGED ($50)';
+          document.getElementById('kpi-step').textContent = 'Step 3 of 3 (Done)';
+          document.getElementById('kpi-state').textContent = 'Consistent (Confirmed)';
+          document.getElementById('step-note').textContent = '3. Order Service marks Order = CONFIRMED. Both services converged to eventual consistency.';
+        }
+      }
+    }
+
+    function startSequence() {
+      if (timer) clearInterval(timer);
+      stepIdx = 0;
+      applyStep();
+      timer = setInterval(() => {
+        if (stepIdx < 2) {
+          stepIdx += 1;
+          applyStep();
+        } else {
+          clearInterval(timer);
+          timer = null;
+        }
+      }, 1500);
+    }
+
+    document.getElementById('btn-orch').addEventListener('click', () => {
+      state.style = 'orch';
+      saveVault({ sagaStyle: state.style, sagaOutcome: state.outcome });
+      startSequence();
+    });
+    document.getElementById('btn-chor').addEventListener('click', () => {
+      state.style = 'chor';
+      saveVault({ sagaStyle: state.style, sagaOutcome: state.outcome });
+      startSequence();
+    });
+    document.getElementById('btn-ok').addEventListener('click', () => {
+      state.outcome = 'ok';
+      saveVault({ sagaStyle: state.style, sagaOutcome: state.outcome });
+      startSequence();
+    });
+    document.getElementById('btn-fail').addEventListener('click', () => {
+      state.outcome = 'fail';
+      saveVault({ sagaStyle: state.style, sagaOutcome: state.outcome });
+      startSequence();
+    });
+    document.getElementById('btn-replay').addEventListener('click', () => {
+      startSequence();
+    });
+
+    hydrateVault(s => {
+      if (s.sagaStyle === 'orch' || s.sagaStyle === 'chor') state.style = s.sagaStyle;
+      if (s.sagaOutcome === 'ok' || s.sagaOutcome === 'fail') state.outcome = s.sagaOutcome;
+    }, startSequence);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>
