@@ -1,9 +1,6 @@
 # Load Balancer Traffic Imbalance
 
 **Question:** You have four application instances behind a load balancer, but one instance consistently receives more traffic. How would you investigate and fix the imbalance?
-{: .question-text }
-
-<iframe class="diagram-frame" src="../../assets/diagrams/load-balancer-imbalance.html" title="Load Balancer Traffic Imbalance Simulator" style="display:block;width:100%;height:480px;border:0;border-radius:20px;overflow:hidden;margin:0.75rem 0 0.25rem;" loading="lazy"></iframe>
 
 ## First Check
 

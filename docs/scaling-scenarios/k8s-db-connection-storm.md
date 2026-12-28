@@ -1,9 +1,6 @@
 # Kubernetes Scale-Up Crashing the Database
 
 **Question:** Your application scales from 5 to 50 Kubernetes pods during a traffic spike, but database connections increase dramatically and the database becomes unavailable. How would you redesign the scaling strategy?
-{: .question-text }
-
-<div class="sim-card" data-sim="k8s-db-sim"></div>
 
 ## Root Cause
 

@@ -1,43 +1,51 @@
 site_name: The Daily System Design Interview
-site_description: Practical system design Q&As, scaling scenarios, and evolutionary architecture blueprints (10K to 100M users).
+site_description: Practical system design revision notes, scaling scenarios, architecture patterns, and 10K-to-100M blueprints.
 site_url: https://sys-arch-design.github.io/the-daily-system-design-interview/
 
 theme:
   name: material
+  icon:
+    logo: material/book-open-page-variant
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: blue
-      accent: emerald
+      primary: indigo
+      accent: teal
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: blue
-      accent: emerald
+      primary: indigo
+      accent: teal
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
   features:
-    - navigation.tabs
+    # Left-hand sidebar navigation (navigation.tabs intentionally removed)
     - navigation.sections
+    - navigation.expand
+    - navigation.path
+    - navigation.footer
     - navigation.top
-    - content.code.copy
+    - navigation.tracking
+    # Reading & search UX
+    - toc.follow
     - search.suggest
     - search.highlight
+    - content.code.copy
+    - content.tooltips
 
 extra_css:
   - stylesheets/extra.css
-
-extra_javascript:
-  - javascripts/scaling-diagrams.js
 
 markdown_extensions:
   - admonition
   - tables
   - attr_list
   - md_in_html
+  - toc:
+      permalink: true
   - pymdownx.details
   - pymdownx.tabbed:
       alternate_style: true
@@ -49,14 +57,14 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Architecture Patterns:
+      - Day 8 · Microservices Intro: architecture-patterns/microservices-intro.md
   - Scaling Scenarios:
       - High CPU / Low Memory: scaling-scenarios/high-cpu-low-memory.md
       - Load Balancer Imbalance: scaling-scenarios/load-balancer-imbalance.md
       - K8s DB Connection Storm: scaling-scenarios/k8s-db-connection-storm.md
       - Why Kubernetes Pods: scaling-scenarios/why-k8s-pods.md
       - Hybrid Scaling Strategy: scaling-scenarios/hybrid-scaling-strategy.md
-  - Limitations of Microservices:
-      - Scaling a Heavy Reporting Module: limitations-of-microservices/monolith-reporting-scaling.md
   - 10K to 100M Blueprint:
       - Overview: platform-10k-to-100m/overview.md
       - Capacity Model: platform-10k-to-100m/capacity-model.md
