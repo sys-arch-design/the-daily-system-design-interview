@@ -26,6 +26,9 @@ Without 2PC, two failure traps appear:
 1. **Partial failure:** `Order Service` saves the order, then `Payment Service` declines the card—leaving an unpaid order unless you explicitly undo it.
 2. **Dual-write & retry bugs:** `Order Service` commits to `Orders DB` and crashes *before* publishing an event to Kafka (a **lost event**), or Kafka retries a message after a timeout and charges the customer twice (**duplicate processing**).
 
+
+<iframe class="interactive-viz-frame" src="../../assets/interactive/distributed_consistency_problem.html" height="515" loading="lazy" title="Interactive Diagram: The Distributed Consistency Problem"></iframe>
+
 ---
 
 ## 3. Three Core Architectural Patterns (Interactive Diagrams)
@@ -37,6 +40,8 @@ Without 2PC, two failure traps appear:
 - **Orchestration vs. Choreography:**
     - **Orchestration:** A central **Saga Orchestrator** sends explicit commands (`CreateOrder`, `ChargePayment`, `CancelOrder`). Best for complex 3+ step flows.
     - **Choreography:** Services react to each other's domain events (`OrderCreated → PaymentFailed → OrderCancelled`) over a broker like Kafka. Simpler for 2–3 services, harder to trace as workflows grow.
+
+<iframe class="interactive-viz-frame" src="../../assets/interactive/saga_phone_order_autoplayer.html" height="445" loading="lazy" title="Auto-Playing Saga Walkthrough: Buying a ₹10,000 Phone"></iframe>
 
 <iframe class="interactive-viz-frame" src="../../assets/interactive/saga_pattern_simulator.html" height="510" loading="lazy" title="Interactive Diagram: Saga Pattern Simulator"></iframe>
 

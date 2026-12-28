@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto-Playing Saga Story: Buying a ₹10,000 Phone</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .top-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .svc-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.25s ease, stroke 0.25s ease; }
+    .svc-box.is-active { fill: var(--accent-container); stroke: var(--primary); stroke-width: 2; }
+    .svc-box.is-good { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.5; }
+    .svc-box.is-bad { fill: var(--error-container); stroke: var(--error); stroke-width: 1.5; }
+    .edge-fwd { fill: none; stroke: var(--outline); stroke-width: 1.4; stroke-dasharray: 0 4; marker-end: url(#caret-p3); }
+    .edge-fwd.is-hot { stroke: var(--primary); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-p3-blue); }
+    .edge-back { fill: none; stroke: var(--error); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-p3-red); }
+    .narration-card { transition: background-color 0.25s ease; }
+    .narration-card.is-good { background: var(--positive-container); }
+    .narration-card.is-bad { background: var(--error-container); }
+    .progress-track { width: 100%; height: 6px; border-radius: 999px; background: var(--surface-dim); overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; width: 0%; background: var(--primary); border-radius: 999px; transition: width 0.35s ease; }
+    .foot-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="top-bar">
+      <div class="chip-group" role="group" aria-label="Phone order scenario">
+        <button type="button" class="lumi-chip is-active" data-s="stock" aria-pressed="true">Out of stock</button>
+        <button type="button" class="lumi-chip" data-s="pay" aria-pressed="false">Payment fails</button>
+        <button type="button" class="lumi-chip" data-s="ok" aria-pressed="false">All goes well</button>
+      </div>
+      <div class="chip-group">
+        <div class="lumi-segmented-group" role="group" aria-label="Saga mode">
+          <button type="button" class="lumi-segmented-btn is-active" id="btn-saga-on" style="white-space: nowrap;">With Saga</button>
+          <button type="button" class="lumi-segmented-btn" id="btn-saga-off" style="white-space: nowrap;">No Saga</button>
+        </div>
+        <button type="button" class="lumi-btn lumi-btn--tonal lumi-btn--small" id="btn-play">Pause</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 198" role="img" aria-label="Automatic Saga walkthrough across Order, Payment, and Inventory services">
+        <defs>
+          <marker id="caret-p3" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--outline)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-p3-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-p3-red" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--error)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- Forward arrows -->
+        <line id="arr-0-1" class="edge-fwd" x1="176" y1="84" x2="196" y2="84"/>
+        <line id="arr-1-2" class="edge-fwd" x1="364" y1="84" x2="384" y2="84"/>
+
+        <!-- Compensating backward arrows -->
+        <path id="arr-comp-2-1" class="edge-back" d="M 468 142 Q 374 182 286 142" style="display: none;"/>
+        <path id="arr-comp-1-0" class="edge-back" d="M 274 142 Q 180 182 92 142" style="display: none;"/>
+        <rect id="pill-comp" data-role="edge-pill" x="186" y="168" width="188" height="20" rx="10" fill="var(--error-container)" style="display: none;"/>
+        <text id="txt-comp" x="280" y="178" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)" style="display: none;">Compensating Undo Action</text>
+
+        <!-- Service 0: Order -->
+        <rect id="s0" class="svc-box" x="12" y="26" width="158" height="110" rx="20"/>
+        <text x="91" y="50" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Order Service</text>
+        <text x="91" y="70" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Order database</text>
+        <rect x="26" y="88" width="130" height="32" rx="16" fill="var(--surface-bright)"/>
+        <text id="v0" x="91" y="104" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">No order</text>
+
+        <!-- Service 1: Payment -->
+        <rect id="s1" class="svc-box" x="201" y="26" width="158" height="110" rx="20"/>
+        <text x="280" y="50" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Payment Service</text>
+        <text x="280" y="70" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Payment database</text>
+        <rect x="215" y="88" width="130" height="32" rx="16" fill="var(--surface-bright)"/>
+        <text id="v1" x="280" y="104" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">Not charged</text>
+
+        <!-- Service 2: Inventory -->
+        <rect id="s2" class="svc-box" x="390" y="26" width="158" height="110" rx="20"/>
+        <text x="469" y="50" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Inventory Service</text>
+        <text x="469" y="70" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Stock database</text>
+        <rect x="404" y="88" width="130" height="32" rx="16" fill="var(--surface-bright)"/>
+        <text id="v2" x="469" y="104" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="400" fill="var(--on-surface)">0 phone(s)</text>
+      </svg>
+    </div>
+
+    <div class="lumi-summary-card narration-card" id="msg-card">
+      <div class="lumi-body-m-emphasized" id="msg-text">A customer wants to buy 1 phone for ₹10,000. Each service has its own database.</div>
+      <div class="progress-track"><div class="progress-fill" id="prog-bar"></div></div>
+      <div class="foot-row">
+        <span class="lumi-body-s" id="step-count" style="color: var(--on-surface-variant);">Step 1 of 6 (Auto-playing)</span>
+        <span class="lumi-body-s" id="mode-tag" style="color: var(--on-surface-variant);">Out of stock · With Saga</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = { scen: 'stock', saga: true, playing: true };
+    let idx = 0;
+    let timer = null;
+
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+
+    function buildSteps() {
+      const s = state.scen;
+      const saga = state.saga;
+      const q = s === 'stock' ? 0 : 1;
+      const n = 'Not charged';
+      const arr = [
+        { active: -1, v: ['No order', n, q + ' phone(s)'], msg: 'A customer clicks Buy on 1 phone for ₹10,000. Each service has its own private database.', tone: 'neutral', arrow: '' },
+        { active: 0, v: ['PENDING', n, q + ' phone(s)'], msg: 'Step 1: Order Service saves the order as PENDING in its own Order database.', tone: 'neutral', arrow: '0-1' }
+      ];
+      if (s === 'pay') {
+        arr.push({ active: 1, v: ['PENDING', 'DECLINED', q + ' phone(s)'], msg: 'Step 2: The bank declines the ₹10,000 card payment in Payment Service.', tone: 'bad', arrow: '' });
+        if (saga) {
+          arr.push({ active: 0, v: ['CANCELLED', 'DECLINED', q + ' phone(s)'], msg: 'Saga Undo: Payment Service sends a "payment failed" event -> Order Service cancels the order. All databases agree!', tone: 'good', arrow: 'comp-1-0' });
+        } else {
+          arr.push({ active: -1, v: ['PENDING', 'DECLINED', q + ' phone(s)'], msg: 'Broken Data: Nobody tells Order Service. The order stays stuck in PENDING forever!', tone: 'bad', arrow: '' });
+        }
+        return arr;
+      }
+      arr.push({ active: 1, v: ['PENDING', 'PAID ₹10,000', q + ' phone(s)'], msg: 'Step 2: Payment Service charges ₹10,000 and saves PAID in the Payment database.', tone: 'neutral', arrow: '1-2' });
+      if (s === 'ok') {
+        arr.push({ active: 2, v: ['PENDING', 'PAID ₹10,000', '0 phone(s)'], msg: 'Step 3: Inventory Service reserves the phone (stock drops from 1 to 0).', tone: 'neutral', arrow: '' });
+        arr.push({ active: 0, v: ['CONFIRMED', 'PAID ₹10,000', '0 phone(s)'], msg: 'Done! Order Service marks the order CONFIRMED. All three databases agree.', tone: 'good', arrow: '' });
+        return arr;
+      }
+      arr.push({ active: 2, v: ['PENDING', 'PAID ₹10,000', '0 phone(s)'], msg: 'Step 3: Inventory Service finds 0 phones left—out of stock! But ₹10,000 was already taken!', tone: 'bad', arrow: '' });
+      if (saga) {
+        arr.push({ active: 1, v: ['PENDING', 'REFUNDED', '0 phone(s)'], msg: 'Saga Undo 1: Payment Service automatically refunds ₹10,000 to the customer.', tone: 'neutral', arrow: 'comp-2-1' });
+        arr.push({ active: 0, v: ['CANCELLED', 'REFUNDED', '0 phone(s)'], msg: 'Saga Undo 2: Order Service cancels the order. All three databases agree again!', tone: 'good', arrow: 'comp-1-0' });
+      } else {
+        arr.push({ active: -1, v: ['PENDING', 'PAID ₹10,000', '0 phone(s)'], msg: 'Broken Data: Customer paid ₹10,000, gets no phone, and the order stays stuck forever!', tone: 'bad', arrow: '' });
+      }
+      return arr;
+    }
+
+    function draw() {
+      const steps = buildSteps();
+      if (idx >= steps.length) idx = 0;
+      const c = steps[idx];
+
+      document.querySelectorAll('.lumi-chip').forEach(b => {
+        const on = b.dataset.s === state.scen;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.getElementById('btn-saga-on').classList.toggle('is-active', state.saga);
+      document.getElementById('btn-saga-off').classList.toggle('is-active', !state.saga);
+      document.getElementById('btn-play').textContent = state.playing ? 'Pause' : 'Play';
+
+      [0, 1, 2].forEach(k => {
+        document.getElementById('v' + k).textContent = c.v[k];
+        const box = document.getElementById('s' + k);
+        if (c.tone === 'good' && idx === steps.length - 1) {
+          box.setAttribute('class', 'svc-box is-good');
+        } else if (c.tone === 'bad' && (c.active === k || c.active === -1)) {
+          box.setAttribute('class', 'svc-box is-bad');
+        } else if (c.active === k) {
+          box.setAttribute('class', 'svc-box is-active');
+        } else {
+          box.setAttribute('class', 'svc-box');
+        }
+      });
+
+      document.getElementById('arr-0-1').setAttribute('class', c.arrow === '0-1' ? 'edge-fwd is-hot' : 'edge-fwd');
+      document.getElementById('arr-1-2').setAttribute('class', c.arrow === '1-2' ? 'edge-fwd is-hot' : 'edge-fwd');
+      const isComp21 = c.arrow === 'comp-2-1';
+      const isComp10 = c.arrow === 'comp-1-0';
+      document.getElementById('arr-comp-2-1').style.display = isComp21 ? '' : 'none';
+      document.getElementById('arr-comp-1-0').style.display = isComp10 ? '' : 'none';
+      document.getElementById('pill-comp').style.display = (isComp21 || isComp10) ? '' : 'none';
+      document.getElementById('txt-comp').style.display = (isComp21 || isComp10) ? '' : 'none';
+
+      const card = document.getElementById('msg-card');
+      card.className = 'lumi-summary-card narration-card' + (c.tone === 'good' ? ' is-good' : c.tone === 'bad' ? ' is-bad' : '');
+      document.getElementById('msg-text').textContent = c.msg;
+      document.getElementById('prog-bar').style.width = `${Math.round(((idx + 1) / steps.length) * 100)}%`;
+
+      const labels = { stock: 'Out of stock', pay: 'Payment fails', ok: 'All goes well' };
+      document.getElementById('step-count').textContent = `Step ${idx + 1} of ${steps.length}${state.playing ? ' (Auto-playing)' : ' (Paused)'}`;
+      document.getElementById('mode-tag').textContent = `${labels[state.scen]} · ${state.saga ? 'With Saga' : 'No Saga'}`;
+    }
+
+    function restartTimer() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      if (!state.playing) return;
+      timer = setInterval(() => {
+        const steps = buildSteps();
+        idx = (idx + 1) % steps.length;
+        draw();
+      }, 2400);
+    }
+
+    document.querySelectorAll('.lumi-chip').forEach(b => {
+      b.addEventListener('click', () => {
+        state.scen = b.dataset.s;
+        idx = 0;
+        draw();
+        restartTimer();
+        saveVault({ scen: state.scen, saga: state.saga });
+      });
+    });
+
+    document.getElementById('btn-saga-on').addEventListener('click', () => {
+      state.saga = true;
+      idx = 0;
+      draw();
+      restartTimer();
+      saveVault({ scen: state.scen, saga: state.saga });
+    });
+
+    document.getElementById('btn-saga-off').addEventListener('click', () => {
+      state.saga = false;
+      idx = 0;
+      draw();
+      restartTimer();
+      saveVault({ scen: state.scen, saga: state.saga });
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      state.playing = !state.playing;
+      draw();
+      restartTimer();
+    });
+
+    hydrateVault(s => {
+      if (['stock', 'pay', 'ok'].includes(s.scen)) state.scen = s.scen;
+      if (typeof s.saga === 'boolean') state.saga = s.saga;
+    }, () => {
+      draw();
+      restartTimer();
+    });
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>

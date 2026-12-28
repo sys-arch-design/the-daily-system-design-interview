@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why Updating Two Microservices Is Hard (Fresher-Friendly)</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .top-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.25s ease, stroke 0.25s ease; }
+    .node-box.is-active { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.75; }
+    .node-box.is-ok { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.5; }
+    .node-box.is-fail { fill: var(--error-container); stroke: var(--error); stroke-width: 1.5; }
+    .edge-main { fill: none; stroke: var(--on-surface); stroke-width: 1.4; stroke-dasharray: 0 4; marker-end: url(#caret-f1); }
+    .edge-blue { fill: none; stroke: var(--primary); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-f1-blue); }
+    .edge-red { fill: none; stroke: var(--error); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-f1-red); }
+    .wall-line { fill: none; stroke: var(--outline); stroke-width: 1.4; stroke-dasharray: 5 4; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 16px; font-weight: 500; margin-top: 2px; }
+    .kpi-lbl { font-size: 12px; color: var(--on-surface-variant); }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="top-bar">
+      <button type="button" class="lumi-chip" data-sc="one" aria-pressed="false">1. One App (Easy Undo)</button>
+      <button type="button" class="lumi-chip is-active" data-sc="two" aria-pressed="true">2. Two Apps (Half-Done Bug)</button>
+      <button type="button" class="lumi-chip" data-sc="lock" aria-pressed="false">3. Lock Both (Traffic Jam)</button>
+      <button type="button" class="lumi-btn lumi-btn--tonal lumi-btn--small" id="btn-replay">Replay</button>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 236" role="img" aria-label="Simple shopping example of why two microservices can get out of sync">
+        <defs>
+          <marker id="caret-f1" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-f1-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-f1-red" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--error)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- Shopper banner -->
+        <rect id="box-user" class="node-box is-active" x="150" y="6" width="260" height="44" rx="22"/>
+        <text x="280" y="28" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Shopper clicks: Buy Shoes ($50)</text>
+
+        <!-- Wall between two apps (hidden in 1-app mode) -->
+        <line id="wall-line" class="wall-line" x1="280" y1="62" x2="280" y2="226"/>
+        <rect id="wall-pill" data-role="edge-pill" x="216" y="122" width="128" height="20" rx="10" fill="var(--surface-dim)"/>
+        <text id="wall-txt" x="280" y="132" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Separate Servers</text>
+
+        <!-- Step 1 arrow from shopper to Order App -->
+        <path id="edge-u-ord" class="edge-blue" d="M 210 52 L 110 72"/>
+
+        <!-- Order App -->
+        <rect id="box-ord" class="node-box" x="18" y="76" width="184" height="58" rx="20"/>
+        <text x="110" y="96" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Order App</text>
+        <text id="txt-ord" x="110" y="116" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Waiting...</text>
+
+        <!-- Arrow between Order App and Payment App -->
+        <line id="edge-ord-pay" class="edge-main" x1="210" y1="105" x2="350" y2="105"/>
+
+        <!-- Payment App -->
+        <rect id="box-pay" class="node-box" x="358" y="76" width="184" height="58" rx="20"/>
+        <text x="450" y="96" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Payment App</text>
+        <text id="txt-pay" x="450" y="116" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Waiting...</text>
+
+        <!-- Arrows down to DBs -->
+        <line class="edge-main" x1="110" y1="138" x2="110" y2="160"/>
+        <line class="edge-main" x1="450" y1="138" x2="450" y2="160"/>
+
+        <!-- Single Shared DB (1-app mode) -->
+        <g id="group-one-db" style="display: none;">
+          <rect id="db-shared" class="node-box is-ok" x="56" y="164" width="448" height="60" rx="20"/>
+          <text x="280" y="185" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">One Shared Database (Built-in Undo)</text>
+          <text id="txt-shared-db" x="280" y="206" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">If card fails, database automatically erases the order!</text>
+        </g>
+
+        <!-- Separate DBs (2-app & lock modes) -->
+        <g id="group-two-db">
+          <rect id="db-ord" class="node-box" x="18" y="164" width="184" height="60" rx="20"/>
+          <text x="110" y="185" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Orders Database</text>
+          <text id="txt-db-ord" x="110" y="206" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Empty</text>
+
+          <rect id="db-pay" class="node-box" x="358" y="164" width="184" height="60" rx="20"/>
+          <text x="450" y="185" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Payments Database</text>
+          <text id="txt-db-pay" x="450" y="206" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Empty</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Step in the Story</div>
+        <div class="kpi-val" id="kpi-step">Step 1 of 3</div>
+      </div>
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">What Happened?</div>
+        <div class="kpi-val" id="kpi-result">Starting...</div>
+      </div>
+    </div>
+
+    <div class="lumi-summary-card">
+      <div class="lumi-body-s" id="story-note" style="color: var(--on-surface-variant);">Watch what happens when the shopper's card fails at checkout.</div>
+    </div>
+  </div>
+
+  <script>
+    let scenario = 'two';
+    let step = 0;
+    let timer = null;
+
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+
+    function renderStep() {
+      document.querySelectorAll('.lumi-chip').forEach(btn => {
+        const active = btn.dataset.sc === scenario;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+
+      const isOne = scenario === 'one';
+      document.getElementById('wall-line').style.display = isOne ? 'none' : '';
+      document.getElementById('wall-pill').style.display = isOne ? 'none' : '';
+      document.getElementById('wall-txt').style.display = isOne ? 'none' : '';
+      document.getElementById('group-one-db').style.display = isOne ? '' : 'none';
+      document.getElementById('group-two-db').style.display = isOne ? 'none' : '';
+
+      const boxOrd = document.getElementById('box-ord');
+      const boxPay = document.getElementById('box-pay');
+      const dbOrd = document.getElementById('db-ord');
+      const dbPay = document.getElementById('db-pay');
+      const dbShared = document.getElementById('db-shared');
+      const edgeOP = document.getElementById('edge-ord-pay');
+
+      if (step === 0) {
+        boxOrd.setAttribute('class', 'node-box is-active');
+        boxPay.setAttribute('class', 'node-box');
+        dbOrd.setAttribute('class', 'node-box is-active');
+        dbPay.setAttribute('class', 'node-box');
+        dbShared.setAttribute('class', 'node-box is-active');
+        edgeOP.setAttribute('class', 'edge-main');
+        document.getElementById('txt-ord').textContent = 'Saves: Shoes Ordered';
+        document.getElementById('txt-pay').textContent = 'Waiting...';
+        document.getElementById('txt-db-ord').textContent = scenario === 'lock' ? 'LOCKED (Waiting)' : 'Saved: Ship Shoes';
+        document.getElementById('txt-db-pay').textContent = 'Empty';
+        document.getElementById('txt-shared-db').textContent = 'Temporary order saved (not final yet)';
+        document.getElementById('kpi-step').textContent = 'Step 1 of 3';
+        document.getElementById('kpi-result').textContent = 'Order Created';
+        document.getElementById('story-note').textContent = scenario === 'lock'
+          ? '1. Order App freezes its database row and asks Payment App to freeze too before anyone can finish.'
+          : '1. Shopper clicks Buy Shoes ($50). Order App writes the new order to its database.';
+      } else if (step === 1) {
+        boxOrd.setAttribute('class', scenario === 'lock' ? 'node-box is-fail' : 'node-box is-ok');
+        boxPay.setAttribute('class', 'node-box is-fail');
+        edgeOP.setAttribute('class', 'edge-red');
+        document.getElementById('txt-ord').textContent = scenario === 'lock' ? 'Stuck Waiting!' : 'Done (Saved)';
+        document.getElementById('txt-pay').textContent = scenario === 'lock' ? 'Slow / Network Lag' : 'Card Declined ($0)!';
+        document.getElementById('txt-db-ord').textContent = scenario === 'lock' ? 'LOCKED (All users wait)' : 'Saved: Ship Shoes';
+        document.getElementById('txt-db-pay').textContent = scenario === 'lock' ? 'LOCKED (Frozen)' : 'Failed: $0 Paid';
+        document.getElementById('txt-shared-db').textContent = 'Card declined -> triggering automatic Undo...';
+        document.getElementById('kpi-step').textContent = 'Step 2 of 3';
+        document.getElementById('kpi-result').textContent = scenario === 'lock' ? 'Both DBs Stuck' : 'Payment Failed';
+        document.getElementById('story-note').textContent = scenario === 'lock'
+          ? '2. Trying to lock two databases over the internet blocks other shoppers and freezes if the network drops.'
+          : '2. Next, Payment App tries to charge $50—but the shopper\'s card is declined!';
+      } else {
+        if (scenario === 'one') {
+          boxOrd.setAttribute('class', 'node-box is-ok');
+          boxPay.setAttribute('class', 'node-box is-ok');
+          dbShared.setAttribute('class', 'node-box is-ok');
+          edgeOP.setAttribute('class', 'edge-blue');
+          document.getElementById('txt-ord').textContent = 'Order Erased (Undo)';
+          document.getElementById('txt-pay').textContent = 'No Charge ($0)';
+          document.getElementById('txt-shared-db').textContent = 'Clean! No order saved, $0 charged.';
+          document.getElementById('kpi-step').textContent = 'Step 3 of 3 (Safe)';
+          document.getElementById('kpi-result').textContent = 'Auto-Undone (Clean)';
+          document.getElementById('story-note').textContent = '3. Because both apps share ONE database, the database automatically undoes the order. Nothing gets out of sync.';
+        } else if (scenario === 'two') {
+          boxOrd.setAttribute('class', 'node-box is-fail');
+          boxPay.setAttribute('class', 'node-box is-fail');
+          dbOrd.setAttribute('class', 'node-box is-fail');
+          dbPay.setAttribute('class', 'node-box is-fail');
+          edgeOP.setAttribute('class', 'edge-red');
+          document.getElementById('txt-ord').textContent = 'Still says: Ship Shoes!';
+          document.getElementById('txt-pay').textContent = 'Says: $0 Paid!';
+          document.getElementById('txt-db-ord').textContent = 'BUG: Ship Free Shoes!';
+          document.getElementById('txt-db-pay').textContent = 'BUG: $0 Collected!';
+          document.getElementById('kpi-step').textContent = 'Step 3 of 3 (Broken!)';
+          document.getElementById('kpi-result').textContent = 'Data Out of Sync!';
+          document.getElementById('story-note').textContent = '3. THE PROBLEM: Each app has its own database, so there is NO automatic undo! Warehouse ships free shoes unless we use Saga + Outbox + Idempotency.';
+        } else {
+          boxOrd.setAttribute('class', 'node-box is-fail');
+          boxPay.setAttribute('class', 'node-box is-fail');
+          dbOrd.setAttribute('class', 'node-box is-fail');
+          dbPay.setAttribute('class', 'node-box is-fail');
+          edgeOP.setAttribute('class', 'edge-red');
+          document.getElementById('txt-ord').textContent = 'Timed Out / Frozen';
+          document.getElementById('txt-pay').textContent = 'Timed Out / Frozen';
+          document.getElementById('txt-db-ord').textContent = 'Traffic Jam!';
+          document.getElementById('txt-db-pay').textContent = 'Site Crawls!';
+          document.getElementById('kpi-step').textContent = 'Step 3 of 3 (Too Slow)';
+          document.getElementById('kpi-result').textContent = 'Site Slows to a Halt';
+          document.getElementById('story-note').textContent = '3. Locking two databases across the network (called 2PC) kills speed and crashes the site if one server goes down. That is why microservices avoid distributed locks!';
+        }
+      }
+    }
+
+    function playStory() {
+      if (timer) clearInterval(timer);
+      step = 0;
+      renderStep();
+      timer = setInterval(() => {
+        if (step < 2) {
+          step += 1;
+          renderStep();
+        } else {
+          clearInterval(timer);
+          timer = null;
+        }
+      }, 1700);
+    }
+
+    document.querySelectorAll('.lumi-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (['one', 'two', 'lock'].includes(btn.dataset.sc)) {
+          scenario = btn.dataset.sc;
+          saveVault({ fresherScenario: scenario });
+          playStory();
+        }
+      });
+    });
+
+    document.getElementById('btn-replay').addEventListener('click', () => {
+      playStory();
+    });
+
+    hydrateVault(s => {
+      if (['one', 'two', 'lock'].includes(s.fresherScenario)) {
+        scenario = s.fresherScenario;
+      }
+    }, playStory);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>
