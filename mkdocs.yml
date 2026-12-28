@@ -57,6 +57,7 @@ nav:
   - Home: index.md
   - Architecture Patterns:
       - Microservices Intro: architecture-patterns/microservices-intro.md
+      - Scaling a Hot Monolith Module: architecture-patterns/scaling-hot-monolith-module.md
   - Scaling Scenarios:
       - High CPU / Low Memory: scaling-scenarios/high-cpu-low-memory.md
       - Load Balancer Imbalance: scaling-scenarios/load-balancer-imbalance.md

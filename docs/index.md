@@ -10,7 +10,7 @@ A structured, growing handbook of real-world system design revision notes, scali
 
     ---
 
-    Core trade-offs and interview revision guides—starting with **Microservices vs. Modular Monolith**.
+    Core trade-offs and interview revision guides—including **Microservices vs. Modular Monolith** and **Targeted Monolith Scaling**.
 
     [:octicons-arrow-right-24: Open Microservices Intro](architecture-patterns/microservices-intro.md)
 
@@ -45,6 +45,7 @@ A structured, growing handbook of real-world system design revision notes, scali
 | Section | Page | Core Takeaway |
 | :--- | :--- | :--- |
 | **Architecture Patterns** | [Microservices Intro](architecture-patterns/microservices-intro.md) | Start with a modular monolith; distribute only when scale, team, or isolation justifies the 5 costs. |
+| **Architecture Patterns** | [Scaling a Hot Monolith Module](architecture-patterns/scaling-hot-monolith-module.md) | Isolate a hot reporting module via deployment pools, read replicas, caching, async queues, or targeted Strangler Fig extraction. |
 | **Scaling Scenarios** | [90% CPU / 30% Memory](scaling-scenarios/high-cpu-low-memory.md) | Scale horizontally with compute-optimized nodes after ruling out bugs and single-core locks. |
 | **Scaling Scenarios** | [Load Balancer Imbalance](scaling-scenarios/load-balancer-imbalance.md) | Compare LB metrics vs. access logs; fix sticky sessions, L4 pipes, or uneven AZ splits. |
 | **Scaling Scenarios** | [5 → 50 K8s Pods Crash DB](scaling-scenarios/k8s-db-connection-storm.md) | Decouple pods from DB connections with a transaction-mode pooler, HPA caps, caching, and queues. |

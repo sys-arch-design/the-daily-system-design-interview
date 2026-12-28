@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1. Role-Based Deployment Pools</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-group { cursor: pointer; }
+    .node-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.15s ease, stroke 0.15s ease; }
+    .node-group.is-active .node-box { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.5; }
+    .pod-chip { fill: var(--surface-container); stroke: var(--outline); stroke-width: 1; }
+    .pod-chip.is-report { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.25; }
+    .edge-core { fill: none; stroke: var(--on-surface); stroke-width: 1.3; stroke-linecap: round; stroke-dasharray: 0 4; marker-end: url(#caret-1); }
+    .edge-report { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 4 4; marker-end: url(#caret-1-accent); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .kpi-lbl { font-size: 12px; color: var(--on-surface-variant); }
+    .control-deck { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; background: var(--surface-bright); border-radius: var(--r-m); }
+    .detail-box { display: flex; flex-direction: column; gap: 4px; }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 228" role="img" aria-label="Role-based deployment pools routing diagram">
+        <defs>
+          <marker id="caret-1" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-1-accent" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <path class="edge-core" d="M 164 96 L 194 96 Q 210 96 210 80 L 210 68 Q 210 52 226 52 L 266 52"/>
+        <path class="edge-report" id="edge-report" d="M 164 132 L 194 132 Q 210 132 210 148 L 210 156 Q 210 172 226 172 L 266 172"/>
+
+        <rect data-role="edge-pill" x="180" y="24" width="76" height="20" rx="10" fill="var(--surface-dim)"/>
+        <text x="218" y="34" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" font-family="var(--ff-mono)" font-style="italic" fill="var(--on-surface)">/orders/*</text>
+
+        <rect data-role="edge-pill" x="178" y="180" width="80" height="20" rx="10" fill="var(--accent-container)"/>
+        <text x="218" y="190" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" font-family="var(--ff-mono)" font-style="italic" fill="var(--on-surface)">/reports/*</text>
+
+        <g class="node-group" data-node="lb" tabindex="0">
+          <rect class="node-box" x="16" y="74" width="140" height="80" rx="40"/>
+          <text x="86" y="104" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Ingress / LB</text>
+          <text x="86" y="125" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Path routing</text>
+        </g>
+
+        <g class="node-group" data-node="core" tabindex="0">
+          <rect class="node-box" x="274" y="12" width="270" height="86" rx="20"/>
+          <text x="292" y="32" font-size="14" font-weight="400" fill="var(--on-surface)">Core Pool (Modules 1-9)</text>
+          <text x="528" y="32" text-anchor="end" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Fixed 2 pods</text>
+          <g id="core-pods"></g>
+        </g>
+
+        <g class="node-group is-active" data-node="report" tabindex="0">
+          <rect class="node-box" x="274" y="114" width="270" height="104" rx="20"/>
+          <text x="292" y="134" font-size="14" font-weight="400" fill="var(--on-surface)">Reporting Pool (Same JAR)</text>
+          <text id="report-pod-label" x="528" y="134" text-anchor="end" font-size="12" font-weight="400" fill="var(--on-surface-variant)">4 pods</text>
+          <g id="report-pods"></g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="control-deck">
+      <div class="lumi-slider-row">
+        <label class="lumi-slider-label" for="in-load">Reporting Traffic Multiplier</label>
+        <div class="lumi-slider-container">
+          <input id="in-load" class="lumi-slider" type="range" min="1" max="5" step="1" value="2" style="--progress: 25%;">
+          <div id="val-load" class="lumi-slider-value">2× load</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Core Pool CPU (9 modules)</div>
+        <div class="kpi-val" id="kpi-core">34% (2 pods)</div>
+      </div>
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Reporting Pool Autoscaling</div>
+        <div class="kpi-val" id="kpi-report">4 pods · 58% CPU</div>
+      </div>
+    </div>
+
+    <div class="lumi-summary-card detail-box">
+      <div class="lumi-body-m-emphasized" id="detail-title">Reporting Pool (Same Monolith Artifact)</div>
+      <div class="lumi-body-s" id="detail-desc" style="color: var(--on-surface-variant);">Runs the exact same container image with higher CPU/memory limits and an independent HPA so reporting spikes never starve checkout or auth.</div>
+    </div>
+  </div>
+
+  <script>
+    const INFO = {
+      lb: ['Ingress / Load Balancer', 'Routes /reports/* strictly to the Reporting Pool and all other paths to the Core Pool using layer-7 path rules.'],
+      core: ['Core Pool (Modules 1-9)', 'Stays compact and predictable at 2 pods with steady 34% CPU, completely insulated from heavy report bursts.'],
+      report: ['Reporting Pool (Same Monolith Artifact)', 'Runs the exact same container image with higher CPU/memory limits and an independent HPA so reporting spikes never starve checkout or auth.']
+    };
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    let state = { load: 2, node: 'report' };
+
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+    function syncSliderProgress(slider) {
+      const pct = ((Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min))) * 100;
+      slider.style.setProperty('--progress', `${pct}%`);
+    }
+
+    function drawPods(containerId, count, isReport) {
+      const g = document.getElementById(containerId);
+      g.replaceChildren();
+      const startX = 292;
+      const startY = isReport ? 148 : 48;
+      const cols = 4;
+      for (let i = 0; i < count; i++) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const x = startX + col * 60;
+        const y = startY + row * 32;
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', y);
+        rect.setAttribute('width', 52);
+        rect.setAttribute('height', 24);
+        rect.setAttribute('rx', 12);
+        rect.setAttribute('class', isReport ? 'pod-chip is-report' : 'pod-chip');
+        const txt = document.createElementNS(SVG_NS, 'text');
+        txt.setAttribute('x', x + 26);
+        txt.setAttribute('y', y + 12);
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('dominant-baseline', 'central');
+        txt.setAttribute('font-size', '12');
+        txt.setAttribute('font-weight', '400');
+        txt.setAttribute('fill', 'var(--on-surface)');
+        txt.textContent = isReport ? `R-${i + 1}` : `C-${i + 1}`;
+        g.appendChild(rect);
+        g.appendChild(txt);
+      }
+    }
+
+    function render() {
+      const slider = document.getElementById('in-load');
+      slider.value = String(state.load);
+      syncSliderProgress(slider);
+      document.getElementById('val-load').textContent = `${state.load}× load`;
+
+      const reportPods = Math.min(8, state.load === 1 ? 2 : state.load * 2 - 2 + (state.load >= 4 ? 0 : 0));
+      const podsByLoad = { 1: 2, 2: 4, 3: 5, 4: 7, 5: 8 };
+      const activeReportPods = podsByLoad[state.load] || 4;
+      const reportCpu = Math.min(72, Math.round((state.load * 115) / activeReportPods));
+
+      drawPods('core-pods', 2, false);
+      drawPods('report-pods', activeReportPods, true);
+      document.getElementById('report-pod-label').textContent = `${activeReportPods} pods`;
+      document.getElementById('edge-report').setAttribute('stroke-width', String(1.5 + state.load * 0.35));
+
+      document.getElementById('kpi-core').textContent = '34% (2 pods)';
+      document.getElementById('kpi-report').textContent = `${activeReportPods} pods · ${reportCpu}% CPU`;
+
+      document.querySelectorAll('.node-group').forEach(el => {
+        el.classList.toggle('is-active', el.dataset.node === state.node);
+      });
+      const [t, d] = INFO[state.node] || INFO.report;
+      document.getElementById('detail-title').textContent = t;
+      document.getElementById('detail-desc').textContent = d;
+    }
+
+    document.getElementById('in-load').addEventListener('input', e => {
+      state.load = Math.max(1, Math.min(5, parseInt(e.target.value, 10) || 2));
+      render();
+      saveVault({ loadMultiplier: state.load, selectedNode: state.node });
+    });
+
+    document.querySelectorAll('.node-group').forEach(el => {
+      el.addEventListener('click', () => {
+        if (Object.prototype.hasOwnProperty.call(INFO, el.dataset.node)) {
+          state.node = el.dataset.node;
+          render();
+          saveVault({ loadMultiplier: state.load, selectedNode: state.node });
+        }
+      });
+    });
+
+    hydrateVault(s => {
+      if (typeof s.loadMultiplier === 'number' && s.loadMultiplier >= 1 && s.loadMultiplier <= 5) {
+        state.load = Math.round(s.loadMultiplier);
+      }
+      if (typeof s.selectedNode === 'string' && Object.prototype.hasOwnProperty.call(INFO, s.selectedNode)) {
+        state.node = s.selectedNode;
+      }
+    }, render);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>

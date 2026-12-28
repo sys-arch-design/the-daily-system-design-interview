@@ -1,0 +1,176 @@
+/* Standalone Luminous theme & controls for MkDocs Material */
+:root {
+  --surface: #fdfcfc;
+  --surface-bright: #ffffff;
+  --surface-dim: #f2f0f0;
+  --surface-container: #f2f0f0;
+  --surface-container-high: #e6e6e6;
+  --on-surface: #111827;
+  --on-surface-variant: rgba(17, 24, 39, 0.62);
+  --primary: #3186ff;
+  --accent-container: #dcf1ff;
+  --positive: #008052;
+  --positive-container: #daf9d4;
+  --error: #de2d29;
+  --error-container: #ffdeec;
+  --outline: #727676;
+  --stroke-default: #e3e3e3;
+  --r-s: 8px;
+  --r-m: 12px;
+  --r-l: 16px;
+  --r-full: 999px;
+  --ff-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ff-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #181a1f;
+    --surface-bright: #21242c;
+    --surface-dim: #14161b;
+    --surface-container: #1b1e25;
+    --surface-container-high: #282c36;
+    --on-surface: #e5e7eb;
+    --on-surface-variant: rgba(229, 231, 235, 0.65);
+    --primary: #9dd2ff;
+    --accent-container: #192967;
+    --positive: #0ebc5f;
+    --positive-container: #072c22;
+    --error: #ff4c45;
+    --error-container: #3c0a0d;
+    --outline: #9a9b9c;
+    --stroke-default: #2d2f38;
+  }
+}
+
+:root[data-theme="dark"] {
+  --surface: #181a1f;
+  --surface-bright: #21242c;
+  --surface-dim: #14161b;
+  --surface-container: #1b1e25;
+  --surface-container-high: #282c36;
+  --on-surface: #e5e7eb;
+  --on-surface-variant: rgba(229, 231, 235, 0.65);
+  --primary: #9dd2ff;
+  --accent-container: #192967;
+  --positive: #0ebc5f;
+  --positive-container: #072c22;
+  --error: #ff4c45;
+  --error-container: #3c0a0d;
+  --outline: #9a9b9c;
+  --stroke-default: #2d2f38;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--on-surface);
+  font-family: var(--ff-sans);
+}
+
+.widget-container {
+  padding: 12px;
+}
+
+.lumi-summary-card {
+  background: var(--surface-bright);
+  border-radius: var(--r-m);
+  padding: 12px 14px;
+  border: 1px solid var(--stroke-default);
+}
+
+.lumi-body-m-emphasized {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.lumi-body-s {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.lumi-segmented-group {
+  display: inline-flex;
+  background: var(--surface-container);
+  padding: 4px;
+  border-radius: var(--r-full);
+  gap: 4px;
+  border: 1px solid var(--stroke-default);
+}
+
+.lumi-segmented-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--on-surface-variant);
+  padding: 7px 14px;
+  border-radius: var(--r-full);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lumi-segmented-btn.is-active {
+  background: var(--accent-container);
+  color: var(--on-surface);
+}
+
+.lumi-chip {
+  appearance: none;
+  border: 1px solid var(--stroke-default);
+  background: var(--surface-bright);
+  color: var(--on-surface-variant);
+  padding: 6px 13px;
+  border-radius: var(--r-full);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.lumi-chip.is-active {
+  background: var(--accent-container);
+  border-color: var(--primary);
+  color: var(--on-surface);
+}
+
+.lumi-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lumi-slider-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--on-surface);
+}
+
+.lumi-slider-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lumi-slider {
+  flex: 1;
+  accent-color: var(--primary);
+  height: 6px;
+  cursor: pointer;
+}
+
+.lumi-slider-value {
+  min-width: 72px;
+  text-align: center;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  background: var(--surface-dim);
+  color: var(--on-surface);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

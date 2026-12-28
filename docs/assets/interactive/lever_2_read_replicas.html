@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2. Read Replica &amp; Pool Isolation</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .top-bar { display: flex; justify-content: center; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.2s ease, stroke 0.2s ease; }
+    .node-box.is-focal { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.5; }
+    .node-box.is-stressed { fill: var(--error-container); stroke: var(--error); stroke-width: 1.5; }
+    .node-box.is-healthy { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.5; }
+    .edge-line { fill: none; stroke: var(--on-surface); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 0 4; marker-end: url(#caret-2); }
+    .edge-heavy { fill: none; stroke: var(--primary); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 4 4; marker-end: url(#caret-2-blue); }
+    .edge-danger { fill: none; stroke: var(--error); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 4 4; marker-end: url(#caret-2-red); }
+    .edge-repl { fill: none; stroke: var(--outline); stroke-width: 1.3; stroke-dasharray: 3 3; marker-end: url(#caret-2); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .kpi-lbl { font-size: 12px; color: var(--on-surface-variant); }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="top-bar">
+      <div class="lumi-segmented-group" role="group" aria-label="Database routing mode">
+        <button type="button" class="lumi-segmented-btn" id="btn-shared" style="white-space: nowrap;">Shared Primary</button>
+        <button type="button" class="lumi-segmented-btn is-active" id="btn-replica" style="white-space: nowrap;">Read Replica Split</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 220" role="img" aria-label="Primary database versus dedicated read replica routing">
+        <defs>
+          <marker id="caret-2" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-2-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-2-red" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--error)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect class="node-box" x="16" y="20" width="166" height="72" rx="36"/>
+        <text x="99" y="47" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Core Modules</text>
+        <text x="99" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">OLTP Writes + Reads</text>
+
+        <rect class="node-box is-focal" x="16" y="128" width="166" height="72" rx="36"/>
+        <text x="99" y="155" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Reporting Module</text>
+        <text x="99" y="175" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Heavy SELECT scans</text>
+
+        <line class="edge-line" x1="190" y1="56" x2="352" y2="56"/>
+
+        <path id="edge-shared-report" class="edge-danger" d="M 190 164 L 250 164 Q 266 164 266 148 L 266 86 Q 266 70 282 70 L 352 70" style="display: none;"/>
+        <line id="edge-split-report" class="edge-heavy" x1="190" y1="164" x2="352" y2="164"/>
+
+        <rect data-role="edge-pill" x="212" y="34" width="112" height="20" rx="10" fill="var(--surface-dim)"/>
+        <text x="268" y="44" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">Pool A (30)</text>
+
+        <rect id="pill-pool-b" data-role="edge-pill" x="212" y="172" width="116" height="20" rx="10" fill="var(--accent-container)"/>
+        <text id="pill-pool-b-txt" x="270" y="182" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">Pool B (RO)</text>
+
+        <rect id="box-primary" class="node-box is-healthy" x="360" y="18" width="184" height="76" rx="20"/>
+        <text x="452" y="45" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Primary OLTP DB</text>
+        <text id="txt-primary-sub" x="452" y="67" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">CPU 28% · Low locks</text>
+
+        <line id="edge-repl" class="edge-repl" x1="452" y1="98" x2="452" y2="122"/>
+        <text id="txt-repl" x="462" y="112" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Async WAL</text>
+
+        <g id="group-replica">
+          <rect id="box-replica" class="node-box is-focal" x="360" y="128" width="184" height="76" rx="20"/>
+          <text x="452" y="155" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Read Replica DB</text>
+          <text id="txt-replica-sub" x="452" y="177" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Timeout 15s · Isolated</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Primary DB CPU &amp; I/O</div>
+        <div class="kpi-val" id="kpi-db">28% (Healthy)</div>
+      </div>
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Checkout P99 Latency</div>
+        <div class="kpi-val" id="kpi-p99">42 ms</div>
+      </div>
+    </div>
+
+    <div class="lumi-summary-card">
+      <div class="lumi-body-s" id="summary-note" style="color: var(--on-surface-variant);">Separate read-only DataSource + dedicated connection pool routes heavy reporting scans to the Read Replica, keeping OLTP writes fast.</div>
+    </div>
+  </div>
+
+  <script>
+    let mode = 'replica';
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+
+    function render() {
+      const isSplit = mode === 'replica';
+      document.getElementById('btn-shared').classList.toggle('is-active', !isSplit);
+      document.getElementById('btn-replica').classList.toggle('is-active', isSplit);
+
+      document.getElementById('edge-shared-report').style.display = isSplit ? 'none' : '';
+      document.getElementById('edge-split-report').style.display = isSplit ? '' : 'none';
+      document.getElementById('edge-repl').style.display = isSplit ? '' : 'none';
+      document.getElementById('txt-repl').style.display = isSplit ? '' : 'none';
+      document.getElementById('group-replica').style.opacity = isSplit ? '1' : '0.25';
+
+      document.getElementById('box-primary').setAttribute('class', isSplit ? 'node-box is-healthy' : 'node-box is-stressed');
+      document.getElementById('txt-primary-sub').textContent = isSplit ? 'CPU 28% · Low locks' : 'CPU 94% · Buffer thrash';
+      document.getElementById('pill-pool-b').setAttribute('fill', isSplit ? 'var(--accent-container)' : 'var(--error-container)');
+      document.getElementById('pill-pool-b-txt').textContent = isSplit ? 'Pool B (RO)' : 'Shared maxed';
+
+      document.getElementById('kpi-db').textContent = isSplit ? '28% (Healthy)' : '94% (Saturated)';
+      document.getElementById('kpi-p99').textContent = isSplit ? '42 ms' : '1,850 ms';
+      document.getElementById('summary-note').textContent = isSplit
+        ? 'Separate read-only DataSource + dedicated connection pool routes heavy reporting scans to the Read Replica, keeping OLTP writes fast.'
+        : 'Without replica isolation, multi-million-row reporting JOINs evict hot OLTP pages from DB buffer cache and stall checkout transactions.';
+    }
+
+    document.getElementById('btn-shared').addEventListener('click', () => {
+      mode = 'shared';
+      render();
+      saveVault({ dbMode: mode });
+    });
+    document.getElementById('btn-replica').addEventListener('click', () => {
+      mode = 'replica';
+      render();
+      saveVault({ dbMode: mode });
+    });
+
+    hydrateVault(s => {
+      if (s.dbMode === 'shared' || s.dbMode === 'replica') mode = s.dbMode;
+    }, render);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>

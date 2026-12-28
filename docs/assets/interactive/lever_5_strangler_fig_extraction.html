@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>5. Targeted Strangler Fig Extraction</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.2s ease, stroke 0.2s ease, opacity 0.2s ease; }
+    .node-box.is-focal { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.5; }
+    .node-box.is-healthy { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.5; }
+    .edge-core { fill: none; stroke: var(--on-surface); stroke-width: 1.3; stroke-dasharray: 0 4; marker-end: url(#caret-5); }
+    .edge-new { fill: none; stroke: var(--primary); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-5-blue); }
+    .edge-cdc { fill: none; stroke: var(--outline); stroke-width: 1.2; stroke-dasharray: 3 3; marker-end: url(#caret-5); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .kpi-lbl { font-size: 12px; color: var(--on-surface-variant); }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="chip-row" role="group" aria-label="Strangler rollout percentage">
+      <button type="button" class="lumi-chip" data-pct="0" aria-pressed="false">0% Monolith</button>
+      <button type="button" class="lumi-chip" data-pct="25" aria-pressed="false">25% Canary</button>
+      <button type="button" class="lumi-chip is-active" data-pct="50" aria-pressed="true">50% Dual-Run</button>
+      <button type="button" class="lumi-chip" data-pct="100" aria-pressed="false">100% Extracted</button>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 226" role="img" aria-label="Targeted Strangler Fig extraction of reporting module">
+        <defs>
+          <marker id="caret-5" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-5-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect class="node-box" x="14" y="72" width="136" height="80" rx="40"/>
+        <text x="82" y="102" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">API Gateway</text>
+        <text x="82" y="122" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Traffic splitter</text>
+
+        <path class="edge-core" d="M 158 94 L 194 94 Q 210 94 210 78 L 210 66 Q 210 50 226 50 L 272 50"/>
+        <path id="edge-strangle" class="edge-new" d="M 158 130 L 194 130 Q 210 130 210 146 L 210 154 Q 210 170 226 170 L 272 170"/>
+
+        <rect data-role="edge-pill" x="172" y="22" width="96" height="20" rx="10" fill="var(--surface-dim)"/>
+        <text id="txt-mono-pct" x="220" y="32" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">Core + 50% Rpt</text>
+
+        <rect id="pill-new" data-role="edge-pill" x="178" y="178" width="84" height="20" rx="10" fill="var(--accent-container)"/>
+        <text id="txt-new-pct" x="220" y="188" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">50% /reports</text>
+
+        <rect class="node-box is-healthy" x="280" y="14" width="264" height="76" rx="20"/>
+        <text x="412" y="40" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Modular Monolith (9 Core)</text>
+        <text id="txt-mono-sub" x="412" y="62" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Untouched · Legacy report active</text>
+
+        <line class="edge-cdc" x1="412" y1="94" x2="412" y2="122"/>
+        <text x="422" y="111" font-size="12" font-weight="400" fill="var(--on-surface-variant)">CDC / Events</text>
+
+        <g id="group-service">
+          <rect id="box-service" class="node-box is-focal" x="280" y="128" width="264" height="82" rx="20"/>
+          <text x="412" y="155" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Reporting Service + OLAP</text>
+          <text id="txt-svc-sub" x="412" y="177" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Independent deploy · ClickHouse</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Monolith Modules Untouched</div>
+        <div class="kpi-val">9 of 10 (Zero rewrite)</div>
+      </div>
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Reporting Traffic Migrated</div>
+        <div class="kpi-val" id="kpi-mig">50% on new service</div>
+      </div>
+    </div>
+
+    <div class="lumi-summary-card">
+      <div class="lumi-body-s" id="stage-note" style="color: var(--on-surface-variant);">Dual-run validates report parity against the monolith while syncing OLTP changes via CDC events, with instant rollback at the gateway.</div>
+    </div>
+  </div>
+
+  <script>
+    const NOTES = {
+      0: 'Baseline: All 10 modules run inside the monolith. Build the new Reporting Service alongside it and start feeding CDC events.',
+      25: 'Canary: 25% of /reports/* traffic routes to the standalone Reporting Service to verify latency, accuracy, and OLAP freshness.',
+      50: 'Dual-run: 50% of reporting traffic runs on the extracted service while the 9 core modules stay completely untouched in the monolith.',
+      100: 'Complete: 100% of reporting runs independently with its own deploy cycle and OLAP store; delete legacy reporting code from the monolith.'
+    };
+    let pct = 50;
+
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+
+    function render() {
+      document.querySelectorAll('.lumi-chip').forEach(btn => {
+        const active = parseInt(btn.dataset.pct, 10) === pct;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+
+      const monoPct = 100 - pct;
+      document.getElementById('txt-mono-pct').textContent = monoPct > 0 ? `Core + ${monoPct}% Rpt` : 'Core 9 only';
+      document.getElementById('txt-new-pct').textContent = `${pct}% /reports`;
+      document.getElementById('edge-strangle').style.display = pct === 0 ? 'none' : '';
+      document.getElementById('pill-new').style.opacity = pct === 0 ? '0.35' : '1';
+      document.getElementById('group-service').style.opacity = pct === 0 ? '0.45' : '1';
+      document.getElementById('txt-mono-sub').textContent = pct === 100 ? 'Untouched · Legacy report retired' : 'Untouched · Legacy report active';
+
+      document.getElementById('kpi-mig').textContent = `${pct}% on new service`;
+      document.getElementById('stage-note').textContent = NOTES[pct] || NOTES[50];
+    }
+
+    document.querySelectorAll('.lumi-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const v = parseInt(btn.dataset.pct, 10);
+        if (Object.prototype.hasOwnProperty.call(NOTES, v)) {
+          pct = v;
+          render();
+          saveVault({ rolloutPct: pct });
+        }
+      });
+    });
+
+    hydrateVault(s => {
+      if (typeof s.rolloutPct === 'number' && Object.prototype.hasOwnProperty.call(NOTES, s.rolloutPct)) {
+        pct = s.rolloutPct;
+      }
+    }, render);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>

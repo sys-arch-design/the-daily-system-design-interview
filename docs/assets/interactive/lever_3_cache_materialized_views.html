@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3. Caching &amp; Materialized Views</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { display: flex; flex-direction: column; gap: 12px; }
+    .stage-wrap { background: var(--surface-bright); border-radius: var(--r-m); padding: 14px 12px 10px; }
+    .stage-svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+    .node-box { fill: var(--surface-dim); stroke: var(--outline); stroke-width: 1; transition: fill 0.2s ease, stroke 0.2s ease; }
+    .node-box.is-focal { fill: var(--accent-container); stroke: var(--primary); stroke-width: 1.5; }
+    .node-box.is-fast { fill: var(--positive-container); stroke: var(--positive); stroke-width: 1.5; }
+    .node-box.is-slow { fill: var(--error-container); stroke: var(--error); stroke-width: 1.5; }
+    .edge-muted { fill: none; stroke: var(--outline); stroke-width: 1.2; stroke-dasharray: 0 4; marker-end: url(#caret-3); }
+    .edge-hit { fill: none; stroke: var(--positive); stroke-width: 2; stroke-dasharray: 4 4; marker-end: url(#caret-3-green); }
+    .edge-miss { fill: none; stroke: var(--primary); stroke-width: 1.8; stroke-dasharray: 4 4; marker-end: url(#caret-3-blue); }
+    .control-deck { display: flex; flex-direction: column; gap: 12px; padding: 14px 18px; background: var(--surface-bright); border-radius: var(--r-m); }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .kpi-lbl { font-size: 12px; color: var(--on-surface-variant); }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 560 210" role="img" aria-label="Redis cache and materialized view query shortcut">
+        <defs>
+          <marker id="caret-3" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--outline)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-3-green" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--positive)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="caret-3-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <rect class="node-box" x="14" y="68" width="124" height="72" rx="36"/>
+        <text x="76" y="95" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Report Req</text>
+        <text x="76" y="115" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">GET /sales</text>
+
+        <line class="edge-miss" x1="146" y1="104" x2="180" y2="104"/>
+
+        <rect id="box-cache" class="node-box is-focal" x="188" y="68" width="132" height="72" rx="36"/>
+        <text x="254" y="95" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Redis Cache</text>
+        <text id="txt-hit-rate" x="254" y="115" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">80% Hit Rate</text>
+
+        <path id="edge-hit" class="edge-hit" d="M 254 60 L 254 52 Q 254 36 270 36 L 380 36"/>
+        <rect data-role="edge-pill" x="292" y="26" width="60" height="20" rx="10" fill="var(--positive-container)"/>
+        <text x="322" y="36" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">Hit 5ms</text>
+
+        <rect class="node-box is-fast" x="388" y="10" width="158" height="58" rx="29"/>
+        <text x="467" y="31" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Instant Return</text>
+        <text x="467" y="49" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Zero DB load</text>
+
+        <path id="edge-miss" class="edge-miss" d="M 254 148 L 254 156 Q 254 166 270 166 L 380 166"/>
+        <rect data-role="edge-pill" x="290" y="156" width="66" height="20" rx="10" fill="var(--surface-dim)"/>
+        <text id="txt-miss-pct" x="323" y="166" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">20% Miss</text>
+
+        <rect id="box-db" class="node-box is-focal" x="388" y="128" width="158" height="72" rx="20"/>
+        <text id="txt-db-title" x="467" y="155" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Mat. View</text>
+        <text id="txt-db-sub" x="467" y="175" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface-variant)">Pre-rolled · 45ms</text>
+      </svg>
+    </div>
+
+    <div class="control-deck">
+      <div class="lumi-slider-row">
+        <label class="lumi-slider-label" for="in-hit">Redis Cache Hit Ratio</label>
+        <div class="lumi-slider-container">
+          <input id="in-hit" class="lumi-slider" type="range" min="0" max="95" step="5" value="80" style="--progress: 84%;">
+          <div id="val-hit" class="lumi-slider-value">80%</div>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <span class="lumi-body-s" style="color: var(--on-surface-variant);">Cache Miss Fallback</span>
+        <div class="lumi-segmented-group" role="group" aria-label="Fallback query source">
+          <button type="button" class="lumi-segmented-btn is-active" id="btn-mv" style="white-space: nowrap;">Mat. View</button>
+          <button type="button" class="lumi-segmented-btn" id="btn-raw" style="white-space: nowrap;">Raw Tables</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">Avg Report Latency</div>
+        <div class="kpi-val" id="kpi-lat">13 ms</div>
+      </div>
+      <div class="lumi-summary-card">
+        <div class="kpi-lbl">DB Queries Saved</div>
+        <div class="kpi-val" id="kpi-saved">80% offloaded</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = { hitPct: 80, useMv: true };
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+    function syncSliderProgress(slider) {
+      const pct = ((Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min))) * 100;
+      slider.style.setProperty('--progress', `${pct}%`);
+    }
+
+    function render() {
+      const slider = document.getElementById('in-hit');
+      slider.value = String(state.hitPct);
+      syncSliderProgress(slider);
+      document.getElementById('val-hit').textContent = `${state.hitPct}%`;
+
+      const missPct = 100 - state.hitPct;
+      const missMs = state.useMv ? 45 : 3200;
+      const avgMs = Math.round((state.hitPct / 100) * 5 + (missPct / 100) * missMs);
+
+      document.getElementById('txt-hit-rate').textContent = `${state.hitPct}% Hit Rate`;
+      document.getElementById('txt-miss-pct').textContent = `${missPct}% Miss`;
+
+      document.getElementById('btn-mv').classList.toggle('is-active', state.useMv);
+      document.getElementById('btn-raw').classList.toggle('is-active', !state.useMv);
+
+      document.getElementById('box-db').setAttribute('class', state.useMv ? 'node-box is-focal' : 'node-box is-slow');
+      document.getElementById('txt-db-title').textContent = state.useMv ? 'Mat. View' : 'Raw OLTP Scan';
+      document.getElementById('txt-db-sub').textContent = state.useMv ? 'Pre-rolled · 45ms' : 'Full JOIN · 3,200ms';
+
+      document.getElementById('kpi-lat').textContent = avgMs >= 1000 ? `${(avgMs / 1000).toFixed(2)} s` : `${avgMs} ms`;
+      document.getElementById('kpi-saved').textContent = `${state.hitPct}% offloaded`;
+    }
+
+    document.getElementById('in-hit').addEventListener('input', e => {
+      state.hitPct = Math.max(0, Math.min(95, parseInt(e.target.value, 10) || 0));
+      render();
+      saveVault({ hitPct: state.hitPct, useMv: state.useMv });
+    });
+    document.getElementById('btn-mv').addEventListener('click', () => {
+      state.useMv = true;
+      render();
+      saveVault({ hitPct: state.hitPct, useMv: state.useMv });
+    });
+    document.getElementById('btn-raw').addEventListener('click', () => {
+      state.useMv = false;
+      render();
+      saveVault({ hitPct: state.hitPct, useMv: state.useMv });
+    });
+
+    hydrateVault(s => {
+      if (typeof s.hitPct === 'number' && s.hitPct >= 0 && s.hitPct <= 95) state.hitPct = Math.round(s.hitPct);
+      if (typeof s.useMv === 'boolean') state.useMv = s.useMv;
+    }, render);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+</body>
+</html>
