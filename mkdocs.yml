@@ -37,6 +37,9 @@ theme:
 extra_css:
   - stylesheets/extra.css
 
+extra_javascript:
+  - javascripts/sidebar-toggle.js
+
 markdown_extensions:
   - admonition
   - tables

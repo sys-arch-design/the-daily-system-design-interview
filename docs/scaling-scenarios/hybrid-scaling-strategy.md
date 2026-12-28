@@ -1,6 +1,7 @@
 # Combining Vertical, Horizontal & Capacity Planning
 
 **Question:** Your system experiences predictable traffic peaks during business hours and unpredictable spikes during promotions. How would you combine vertical scaling, horizontal autoscaling, and capacity planning?
+{: .interview-question }
 
 ## Layered Defense Summary
 

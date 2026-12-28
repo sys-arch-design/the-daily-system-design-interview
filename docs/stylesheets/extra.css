@@ -118,3 +118,113 @@
   display: block;
   margin: 1rem 0 1.25rem;
 }
+
+/* --- Collapsible Left Sidebar Switch (Desktop) --- */
+.sidebar-toggle-wrap {
+  display: none;
+  padding: 0.25rem 0.6rem 0.55rem;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.18);
+  margin-bottom: 0.45rem;
+}
+
+.sidebar-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  justify-content: center;
+  padding: 0.38rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  background: rgba(128, 128, 128, 0.08);
+  color: var(--md-default-fg-color--light);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-toggle-btn:hover {
+  background: rgba(79, 70, 229, 0.12);
+  border-color: rgba(79, 70, 229, 0.45);
+  color: var(--md-default-fg-color);
+}
+
+.sidebar-expand-btn {
+  display: none;
+  position: fixed;
+  top: 3.4rem;
+  left: 0.75rem;
+  z-index: 30;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.38rem 0.7rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid rgba(79, 70, 229, 0.4);
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.sidebar-expand-btn:hover {
+  transform: translateX(2px);
+  background: rgba(79, 70, 229, 0.1);
+}
+
+@media screen and (min-width: 76.25em) {
+  .sidebar-toggle-wrap {
+    display: block;
+  }
+
+  body.sidebar-collapsed .md-sidebar--primary {
+    display: none !important;
+  }
+
+  body.sidebar-collapsed .md-content {
+    max-width: 100%;
+  }
+}
+
+@media screen and (max-width: 76.24em) {
+  .sidebar-expand-btn {
+    display: none !important;
+  }
+}
+
+/* --- Always Highlight Interview Questions in Red --- */
+.md-typeset .interview-question,
+.md-typeset .interview-question p,
+.md-typeset .interview-question strong {
+  color: #c62828 !important;
+}
+
+.md-typeset p.interview-question {
+  background: rgba(198, 40, 40, 0.06);
+  border-left: 4px solid #c62828;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0 8px 8px 0;
+  font-weight: 500;
+}
+
+.md-typeset blockquote.interview-question {
+  border-left: 4px solid #c62828 !important;
+  background: rgba(198, 40, 40, 0.06);
+  padding: 0.65rem 0.95rem;
+  border-radius: 0 8px 8px 0;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .interview-question,
+[data-md-color-scheme="slate"] .md-typeset .interview-question p,
+[data-md-color-scheme="slate"] .md-typeset .interview-question strong {
+  color: #ff6b6b !important;
+}
+
+[data-md-color-scheme="slate"] .md-typeset p.interview-question,
+[data-md-color-scheme="slate"] .md-typeset blockquote.interview-question {
+  background: rgba(255, 107, 107, 0.1);
+  border-left-color: #ff6b6b !important;
+}

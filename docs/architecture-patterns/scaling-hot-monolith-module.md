@@ -3,6 +3,7 @@
 ## 1. The Interview Question
 
 > Your monolithic application has 10 modules, but only the **reporting module** experiences heavy traffic. How would you scale it without immediately splitting the entire application?
+{: .interview-question }
 
 !!! info "What the Interviewer Is Looking For"
     Interviewers want to see **progressive, low-risk engineering**: isolating the compute, database, and thread-pool blast radius of the hot reporting module *before* paying the full distributed-systems tax of a microservices rewrite. Naming patterns like the **Bulkhead Pattern** (Levers 1, 2, and 4) and the **Strangler Fig Pattern** (Lever 5) signals strong architectural intuition.

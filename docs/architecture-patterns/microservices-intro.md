@@ -3,6 +3,7 @@
 ## 1. The Interview Question
 
 > Microservices offer independent deployment, scalability, and technology flexibility. **Why shouldn't we use microservices for every application?** When would you choose a monolith instead?
+{: .interview-question }
 
 !!! info "What the Interviewer Is Looking For"
     Interviewers want to see whether you understand **architectural trade-offs**—distinguishing a genuine business or technical need for microservices from adopting them just because they are popular. A strong architect solves the problem without introducing unnecessary complexity.

@@ -3,6 +3,7 @@
 ## 1. The Interview Question
 
 > Two microservices need to update related business data. How would you maintain consistency without a distributed database transaction?
+{: .interview-question }
 
 !!! info "What the Interviewer Is Looking For"
     Interviewers want to see that you understand why **Two-Phase Commit (2PC)** fails at scale across microservices and how production systems combine **three complementary patterns**—**Saga**, **Transactional Outbox**, and **Idempotent Consumers**—to achieve reliable **eventual consistency**.

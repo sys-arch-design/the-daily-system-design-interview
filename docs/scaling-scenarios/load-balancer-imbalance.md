@@ -1,6 +1,7 @@
 # Load Balancer Traffic Imbalance
 
 **Question:** You have four application instances behind a load balancer, but one instance consistently receives more traffic. How would you investigate and fix the imbalance?
+{: .interview-question }
 
 ## First Check
 
