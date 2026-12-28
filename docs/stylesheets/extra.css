@@ -22,17 +22,89 @@
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.07);
 }
 
-.md-typeset details.question,
-.md-typeset details.warning {
-  border-radius: 8px;
+/* --- Color-Coded Expandable Left Sidebar --- */
+.md-nav--primary > .md-nav__list > .md-nav__item {
+  border-left: 3px solid transparent;
+  margin: 0.25rem 0;
+  padding-left: 0.35rem;
+  border-radius: 0 6px 6px 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-/* Keep left sidebar section headers crisp and easy to scan */
-.md-nav--primary .md-nav__title[for="__drawer"] {
-  font-weight: 700;
-}
-
-.md-nav__item--section > .md-nav__link {
+.md-nav--primary > .md-nav__list > .md-nav__item > .md-nav__link,
+.md-nav--primary > .md-nav__list > .md-nav__item > label.md-nav__link {
   font-weight: 600;
-  letter-spacing: 0.01em;
+  border-radius: 4px;
+  padding-top: 0.38rem;
+  padding-bottom: 0.38rem;
+}
+
+/* 1. Home — Slate */
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(1) {
+  border-left-color: #64748b;
+}
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(1) > .md-nav__link {
+  color: #475569;
+}
+[data-md-color-scheme="slate"] .md-nav--primary > .md-nav__list > .md-nav__item:nth-child(1) > .md-nav__link {
+  color: #cbd5e1;
+}
+
+/* 2. Architecture Patterns — Indigo */
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(2) {
+  border-left-color: #4f46e5;
+  background-color: rgba(79, 70, 229, 0.06);
+}
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(2) > .md-nav__link {
+  color: #4338ca;
+}
+[data-md-color-scheme="slate"] .md-nav--primary > .md-nav__list > .md-nav__item:nth-child(2) > .md-nav__link {
+  color: #a5b4fc;
+}
+
+/* 3. Scaling Scenarios — Teal */
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(3) {
+  border-left-color: #0d9488;
+  background-color: rgba(13, 148, 136, 0.06);
+}
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(3) > .md-nav__link {
+  color: #0f766e;
+}
+[data-md-color-scheme="slate"] .md-nav--primary > .md-nav__list > .md-nav__item:nth-child(3) > .md-nav__link {
+  color: #5eead4;
+}
+
+/* 4. 10K to 100M Blueprint — Royal Blue */
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(4) {
+  border-left-color: #2563eb;
+  background-color: rgba(37, 99, 235, 0.06);
+}
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(4) > .md-nav__link {
+  color: #1d4ed8;
+}
+[data-md-color-scheme="slate"] .md-nav--primary > .md-nav__list > .md-nav__item:nth-child(4) > .md-nav__link {
+  color: #93c5fd;
+}
+
+/* 5. Hosting & Ops — Amber */
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(5) {
+  border-left-color: #d97706;
+  background-color: rgba(217, 119, 6, 0.06);
+}
+.md-nav--primary > .md-nav__list > .md-nav__item:nth-child(5) > .md-nav__link {
+  color: #b45309;
+}
+[data-md-color-scheme="slate"] .md-nav--primary > .md-nav__list > .md-nav__item:nth-child(5) > .md-nav__link {
+  color: #fcd34d;
+}
+
+/* Slight indent for nested items inside expanded sections */
+.md-nav--primary .md-nav__item--nested .md-nav .md-nav__link {
+  font-weight: 400;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+.md-nav--primary .md-nav__link--active {
+  font-weight: 600 !important;
 }

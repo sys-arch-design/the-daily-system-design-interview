@@ -1,6 +1,4 @@
-# Day 8 · Microservices Intro: Why Not Use Them Everywhere?
-
-*Revision summary based on **Day 8 — The Daily System Design Interview** (The Architect's Notebook, Dec 06, 2026).*
+# Microservices Intro: Why Not Use Them Everywhere?
 
 ## 1. The Interview Question
 
@@ -88,34 +86,3 @@ Before splitting a system into microservices, evaluate these five signals:
 !!! success "Architect's Takeaway"
     **Start simple. Design clear boundaries. Distribute only when the problem demands it.**
     A modular monolith is *not* a failed microservices architecture—it is a deliberate, scalable starting point. Never distribute an application before you understand how its business capabilities separate.
-
----
-
-## 7. Architect's Challenge — 5 Self-Test Questions
-
-Use these five follow-up questions from Day 8 to test your interview readiness:
-
-??? question "1. One hot module in a 10-module monolith"
-    **Prompt:** Your monolithic application has 10 modules, but only the **reporting module** experiences heavy traffic. How would you scale it without immediately splitting the entire application?
-
-    **Revision hint:** Start by offloading reporting reads to a **read replica**, adding caching or pre-aggregated views, running a dedicated worker/deployment pool routed only to reporting endpoints, or extracting just that single hot module if isolation is required.
-
-??? question "2. Consistency across two microservices"
-    **Prompt:** Two microservices need to update related business data. How would you maintain consistency without a distributed database transaction?
-
-    **Revision hint:** Use **eventual consistency** with the **Saga pattern** (orchestration or choreography), idempotent consumers, the **transactional outbox** pattern, and compensating actions on failure.
-
-??? question "3. Preventing cascading failures in a 5-service checkout"
-    **Prompt:** Your checkout flow depends on five services. One service becomes slow, causing request queues to grow across the system. How would you prevent cascading failures?
-
-    **Revision hint:** Apply strict **timeouts**, **circuit breakers**, **bulkheads** (isolated thread/connection pools), bounded retries with **exponential backoff and jitter**, and graceful degradation/load shedding.
-
-??? question "4. Signals at 40 developers"
-    **Prompt:** Your engineering organization has 40 developers working across multiple teams. What architectural and organizational signals would justify moving from a modular monolith to microservices?
-
-    **Revision hint:** Frequent merge/release conflicts, unrelated features blocking deploys, divergent scaling or SLO needs (e.g., payments vs. catalog), clear domain boundaries, and mature CI/CD + observability tooling.
-
-??? question "5. Monolith with high deployment risk & tight coupling"
-    **Prompt:** You have a monolith with high deployment risk, tightly coupled modules, and increasing release conflicts. How would you decide whether to modularize it, extract selected services, or redesign?
-
-    **Revision hint:** Do **not** rewrite everything blindly. First enforce internal module boundaries and data ownership, add automated tests and feature flags, then selectively extract the highest-risk or highest-churn capability (strangler fig pattern).

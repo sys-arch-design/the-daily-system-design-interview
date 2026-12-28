@@ -22,9 +22,7 @@ theme:
         icon: material/brightness-4
         name: Switch to light mode
   features:
-    # Left-hand sidebar navigation (navigation.tabs intentionally removed)
-    - navigation.sections
-    - navigation.expand
+    # Collapsible left-hand sidebar navigation
     - navigation.path
     - navigation.footer
     - navigation.top
@@ -58,7 +56,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Architecture Patterns:
-      - Day 8 · Microservices Intro: architecture-patterns/microservices-intro.md
+      - Microservices Intro: architecture-patterns/microservices-intro.md
   - Scaling Scenarios:
       - High CPU / Low Memory: scaling-scenarios/high-cpu-low-memory.md
       - Load Balancer Imbalance: scaling-scenarios/load-balancer-imbalance.md

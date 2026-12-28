@@ -1,6 +1,6 @@
 # The Daily System Design Interview
 
-A structured, growing handbook of real-world system design revision notes, scaling scenarios, and evolutionary architecture blueprints. Use the **left sidebar** to browse every topic or press `/` to search instantly.
+A structured, growing handbook of real-world system design revision notes, scaling scenarios, and evolutionary architecture blueprints. Use the **color-coded, expandable left sidebar** to browse topics or press `/` to search instantly.
 
 ## Quick Revision Paths
 
@@ -10,9 +10,9 @@ A structured, growing handbook of real-world system design revision notes, scali
 
     ---
 
-    Core trade-offs and interview revision guides—starting with **Day 8: Microservices vs. Modular Monolith**.
+    Core trade-offs and interview revision guides—starting with **Microservices vs. Modular Monolith**.
 
-    [:octicons-arrow-right-24: Start Day 8 Revision](architecture-patterns/microservices-intro.md)
+    [:octicons-arrow-right-24: Open Microservices Intro](architecture-patterns/microservices-intro.md)
 
 -   :material-chart-line:{ .lg .middle } **Scaling Scenarios (Q1–Q5)**
 
@@ -44,7 +44,7 @@ A structured, growing handbook of real-world system design revision notes, scali
 
 | Section | Page | Core Takeaway |
 | :--- | :--- | :--- |
-| **Architecture Patterns** | [Day 8 · Microservices Intro](architecture-patterns/microservices-intro.md) | Start with a modular monolith; distribute only when scale, team, or isolation justifies the 5 costs. |
+| **Architecture Patterns** | [Microservices Intro](architecture-patterns/microservices-intro.md) | Start with a modular monolith; distribute only when scale, team, or isolation justifies the 5 costs. |
 | **Scaling Scenarios** | [90% CPU / 30% Memory](scaling-scenarios/high-cpu-low-memory.md) | Scale horizontally with compute-optimized nodes after ruling out bugs and single-core locks. |
 | **Scaling Scenarios** | [Load Balancer Imbalance](scaling-scenarios/load-balancer-imbalance.md) | Compare LB metrics vs. access logs; fix sticky sessions, L4 pipes, or uneven AZ splits. |
 | **Scaling Scenarios** | [5 → 50 K8s Pods Crash DB](scaling-scenarios/k8s-db-connection-storm.md) | Decouple pods from DB connections with a transaction-mode pooler, HPA caps, caching, and queues. |
