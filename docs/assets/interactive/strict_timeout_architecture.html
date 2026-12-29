@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Strict Timeout Architecture — 4 Layers with Real Headers</title>
+  <link rel="stylesheet" href="lumi-standalone.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body, svg, button, input, select { font-family: var(--ff-sans, 'Google Sans Flex', 'Google Sans', sans-serif); }
+    body { margin: 0; color: var(--on-surface); background: transparent; }
+    .widget-container { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .kpi-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 12px;
+    }
+    .kpi-label { font-size: 12px; color: var(--on-surface-variant); }
+    .kpi-val {
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+      white-space: nowrap;
+    }
+    .kpi-sub { font-size: 12px; color: var(--on-surface-variant); }
+
+    .stage-wrap {
+      background: var(--surface-bright);
+      border-radius: var(--r-l);
+      padding: 12px 14px 10px;
+      overflow: hidden;
+    }
+    .stage-svg {
+      width: 100%;
+      max-width: 680px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .node-group { cursor: pointer; }
+    .node-rect {
+      fill: var(--surface-dim);
+      stroke: var(--outline);
+      stroke-width: 1;
+      transition: fill 0.15s ease, stroke 0.15s ease;
+    }
+    .node-group.is-selected .node-rect {
+      fill: var(--accent-container);
+      stroke: var(--primary);
+      stroke-width: 1.5;
+    }
+    .node-group.is-error .node-rect {
+      fill: var(--error-container);
+      stroke: var(--error);
+      stroke-width: 1.5;
+    }
+    .edge-dotted {
+      fill: none;
+      stroke: var(--on-surface);
+      stroke-width: 1.3;
+      stroke-linecap: round;
+      stroke-dasharray: 0 4;
+      marker-end: url(#lumi-caret);
+    }
+
+    .callout-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .callout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .callout-card {
+      text-align: left;
+      border: 1px solid transparent;
+      cursor: pointer;
+      background: var(--surface-bright);
+      border-radius: var(--r-m);
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .callout-card.is-selected {
+      background: var(--accent-container);
+      border-color: var(--primary);
+    }
+    .callout-num {
+      font-size: 12px;
+      color: var(--on-surface-variant);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: var(--r-full);
+      background: var(--surface-dim);
+      color: var(--on-surface);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .callout-card.is-selected .badge-dot {
+      background: var(--primary);
+      color: var(--surface-bright);
+    }
+    .callout-title {
+      font-size: 13px;
+      color: var(--on-surface);
+    }
+    .callout-why {
+      font-size: 12px;
+      color: var(--on-surface-variant);
+      line-height: 1.3;
+    }
+
+    .detail-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px 16px;
+    }
+    .detail-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .detail-tag {
+      font-family: var(--ff-mono);
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: var(--r-full);
+      background: var(--surface-dim);
+      color: var(--on-surface);
+    }
+    .analogy-line {
+      font-size: 12px;
+      color: var(--on-surface);
+      background: var(--surface-dim);
+      padding: 8px 10px;
+      border-radius: var(--r-s);
+      line-height: 1.4;
+    }
+    .code-label {
+      font-size: 12px;
+      color: var(--on-surface-variant);
+      margin-bottom: -4px;
+    }
+    .detail-code {
+      font-family: var(--ff-mono);
+      font-size: 12px;
+      color: var(--on-surface);
+      background: var(--surface-dim);
+      padding: 8px 12px;
+      border-radius: var(--r-s);
+      overflow-x: auto;
+      white-space: pre;
+      margin: 0;
+      line-height: 1.4;
+    }
+    .key-notes {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      color: var(--on-surface-variant);
+      line-height: 1.45;
+    }
+
+    .control-deck {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px 24px;
+      padding: 12px 16px;
+      background: var(--surface-bright);
+      border-radius: var(--r-m);
+    }
+  </style>
+</head>
+<body>
+  <div class="widget-container">
+    <div class="top-bar">
+      <div class="lumi-segmented-group" role="group" aria-label="Timeout strategy">
+        <button type="button" class="lumi-segmented-btn is-active" data-mode="none" style="white-space: nowrap;">No Timeout</button>
+        <button type="button" class="lumi-segmented-btn" data-mode="perhop" style="white-space: nowrap;">Per-Hop 2s</button>
+        <button type="button" class="lumi-segmented-btn" data-mode="deadline" style="white-space: nowrap;">Deadline Prop</button>
+      </div>
+      <div class="detail-tag" id="mode-pill">Unbounded wait (unsafe)</div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="lumi-summary-card kpi-tile" id="kpi-outcome-card">
+        <div class="kpi-label">Checkout Result</div>
+        <div class="kpi-val" id="kpi-outcome">Slow 200</div>
+        <div class="kpi-sub" id="kpi-outcome-sub">No timeout guard</div>
+      </div>
+      <div class="lumi-summary-card kpi-tile">
+        <div class="kpi-label">Worker Held</div>
+        <div class="kpi-val" id="kpi-held">1.5 s</div>
+        <div class="kpi-sub" id="kpi-held-sub">Freed on reply</div>
+      </div>
+      <div class="lumi-summary-card kpi-tile">
+        <div class="kpi-label">Stuck Workers</div>
+        <div class="kpi-val" id="kpi-workers">15 / 100</div>
+        <div class="kpi-sub">At 10 req/s</div>
+      </div>
+      <div class="lumi-summary-card kpi-tile">
+        <div class="kpi-label">Wasted Compute</div>
+        <div class="kpi-val" id="kpi-waste">0.0 s</div>
+        <div class="kpi-sub" id="kpi-waste-sub">Zero wasted work</div>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <svg class="stage-svg" viewBox="0 0 680 264" role="img" aria-label="4-layer strict timeout architecture and timeline">
+        <defs>
+          <marker id="lumi-caret" viewBox="0 0 10 10" refX="7.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">
+            <path d="M 3 1.2 L 7.5 5 L 3 8.8" fill="none" stroke="var(--on-surface)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <line class="edge-dotted" x1="158" y1="54" x2="176" y2="54"/>
+        <line class="edge-dotted" x1="328" y1="54" x2="346" y2="54"/>
+        <line class="edge-dotted" x1="498" y1="54" x2="516" y2="54"/>
+
+        <!-- Hop 1 -->
+        <g class="node-group" data-node="gateway" tabindex="0">
+          <rect class="node-rect" x="16" y="18" width="136" height="72" rx="18"/>
+          <circle cx="32" cy="18" r="11" fill="var(--surface-dim)" stroke="var(--outline)" stroke-width="1"/>
+          <text x="32" y="18" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">1</text>
+          <text x="84" y="45" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">API Gateway</text>
+          <text x="84" y="66" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="var(--ff-mono)" fill="var(--on-surface-variant)" id="lbl-gw">No header</text>
+        </g>
+
+        <!-- Hop 2 -->
+        <g class="node-group" data-node="client" tabindex="0">
+          <rect class="node-rect" x="184" y="18" width="136" height="72" rx="18"/>
+          <circle cx="200" cy="18" r="11" fill="var(--surface-dim)" stroke="var(--outline)" stroke-width="1"/>
+          <text x="200" y="18" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">2</text>
+          <text x="252" y="45" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Checkout App</text>
+          <text x="252" y="66" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="var(--ff-mono)" fill="var(--on-surface-variant)" id="lbl-client">timeout: None</text>
+        </g>
+
+        <!-- Hop 3 -->
+        <g class="node-group is-selected" data-node="socket" tabindex="0">
+          <rect class="node-rect" x="354" y="18" width="136" height="72" rx="18"/>
+          <circle cx="370" cy="18" r="11" fill="var(--primary)" stroke="var(--surface-bright)" stroke-width="2"/>
+          <text x="370" y="18" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--surface-bright)">3</text>
+          <text x="422" y="45" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">OS Phone Line</text>
+          <text x="422" y="66" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="var(--ff-mono)" fill="var(--on-surface-variant)" id="lbl-socket">No alarm</text>
+        </g>
+
+        <!-- Hop 4 -->
+        <g class="node-group" data-node="payment" tabindex="0">
+          <rect class="node-rect" x="524" y="18" width="140" height="72" rx="18"/>
+          <circle cx="540" cy="18" r="11" fill="var(--surface-dim)" stroke="var(--outline)" stroke-width="1"/>
+          <text x="540" y="18" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="400" fill="var(--on-surface)">4</text>
+          <text x="594" y="45" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="400" fill="var(--on-surface)">Payment Svc</text>
+          <text x="594" y="66" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="var(--ff-mono)" fill="var(--on-surface-variant)" id="lbl-pay">Latency: 1.5s</text>
+        </g>
+
+        <!-- Timeline Axis -->
+        <text x="16" y="116" font-size="12" fill="var(--on-surface-variant)">Execution Timeline (0 to 10 seconds)</text>
+        <g id="tl-grid"></g>
+
+        <text x="16" y="148" font-size="12" fill="var(--on-surface)">Checkout Worker</text>
+        <rect x="136" y="136" width="528" height="20" rx="6" fill="var(--surface-dim)"/>
+        <rect id="bar-pool" x="136" y="136" width="8" height="20" rx="4" fill="var(--chart-2)"/>
+        <rect id="bar-conn" x="144" y="136" width="12" height="20" rx="0" fill="var(--chart-7)"/>
+        <rect id="bar-read" x="156" y="136" width="60" height="20" rx="4" fill="var(--chart-1)"/>
+        <rect id="bar-abort" x="216" y="136" width="4" height="20" rx="2" fill="var(--error)"/>
+
+        <text x="16" y="182" font-size="12" fill="var(--on-surface)">Payment Service</text>
+        <rect x="136" y="170" width="528" height="20" rx="6" fill="var(--surface-dim)"/>
+        <rect id="bar-pay-active" x="156" y="170" width="60" height="20" rx="4" fill="var(--chart-8)"/>
+        <rect id="bar-pay-waste" x="256" y="170" width="111" height="20" rx="4" fill="var(--error-container)" stroke="var(--error)" stroke-width="1" stroke-dasharray="4 3"/>
+
+        <line id="deadline-line" x1="242" y1="126" x2="242" y2="206" stroke="var(--error)" stroke-width="1.75" stroke-dasharray="4 3"/>
+        <text id="deadline-text" x="242" y="222" text-anchor="middle" font-size="12" font-family="var(--ff-mono)" fill="var(--error)">Deadline 2.0s</text>
+
+        <rect x="136" y="242" width="10" height="10" rx="2" fill="var(--chart-2)"/>
+        <text x="152" y="247" dominant-baseline="central" font-size="12" fill="var(--on-surface-variant)">Pool (0.1s)</text>
+        <rect x="234" y="242" width="10" height="10" rx="2" fill="var(--chart-7)"/>
+        <text x="250" y="247" dominant-baseline="central" font-size="12" fill="var(--on-surface-variant)">Connect (0.2s)</text>
+        <rect x="356" y="242" width="10" height="10" rx="2" fill="var(--chart-1)"/>
+        <text x="372" y="247" dominant-baseline="central" font-size="12" fill="var(--on-surface-variant)">Read wait</text>
+        <rect x="448" y="242" width="10" height="10" rx="2" fill="var(--error-container)" stroke="var(--error)" stroke-width="1"/>
+        <text x="464" y="247" dominant-baseline="central" font-size="12" fill="var(--on-surface-variant)">Wasted work</text>
+      </svg>
+    </div>
+
+    <!-- 4 Always-Visible Callout Cards -->
+    <div class="callout-grid" role="group" aria-label="Hop callouts">
+      <button type="button" class="callout-card" data-node="gateway">
+        <div class="callout-num"><span class="badge-dot">1</span><span>The Clock</span></div>
+        <div class="callout-title">API Gateway</div>
+        <div class="callout-why">Stamps the 2s deadline header on entry.</div>
+      </button>
+      <button type="button" class="callout-card" data-node="client">
+        <div class="callout-num"><span class="badge-dot">2</span><span>The Split</span></div>
+        <div class="callout-title">Checkout App</div>
+        <div class="callout-why">Subtracts 150ms &amp; sends 1850ms left.</div>
+      </button>
+      <button type="button" class="callout-card is-selected" data-node="socket">
+        <div class="callout-num"><span class="badge-dot">3</span><span>The Brake</span></div>
+        <div class="callout-title">OS Phone Line</div>
+        <div class="callout-why">The OS hangs up the call when time is up.</div>
+      </button>
+      <button type="button" class="callout-card" data-node="payment">
+        <div class="callout-num"><span class="badge-dot">4</span><span>The Listener</span></div>
+        <div class="callout-title">Payment Svc</div>
+        <div class="callout-why">Stops working once Checkout hung up.</div>
+      </button>
+    </div>
+
+    <div class="lumi-summary-card detail-panel" id="detail-panel">
+      <div class="detail-head">
+        <div class="lumi-body-m-emphasized" id="detail-title">Hop 3 — OS Phone Line (Why "OS" Matters)</div>
+        <div class="detail-tag" id="detail-file">Inside Checkout Server</div>
+      </div>
+      <div class="analogy-line" id="detail-analogy"></div>
+      <div class="lumi-body-s" id="detail-desc" style="color: var(--on-surface-variant);"></div>
+      <div class="code-label" id="detail-code-label">What happens on the wire / inside the OS:</div>
+      <pre class="detail-code" id="detail-code"></pre>
+      <ul class="key-notes" id="detail-notes"></ul>
+    </div>
+
+    <div class="control-deck">
+      <div class="lumi-slider-row">
+        <label class="lumi-slider-label" for="in-timeout">Timeout Budget</label>
+        <div class="lumi-slider-container">
+          <input id="in-timeout" class="lumi-slider" type="range" min="0.5" max="5.0" step="0.5" value="2.0" style="--progress: 33.3%;">
+          <div id="val-timeout" class="lumi-slider-value">2.0 s</div>
+        </div>
+      </div>
+      <div class="lumi-slider-row">
+        <label class="lumi-slider-label" for="in-latency">Payment Latency</label>
+        <div class="lumi-slider-container">
+          <input id="in-latency" class="lumi-slider" type="range" min="0.5" max="10.0" step="0.5" value="1.5" style="--progress: 10.5%;">
+          <div id="val-latency" class="lumi-slider-value">1.5 s</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NODE_INFO = {
+      gateway: {
+        title: 'Hop 1 — API Gateway (Starts the Master Clock)',
+        tag: 'Entry Door',
+        analogy: 'Plain English: The customer walks into the store and says "I only have 2 seconds." The gateway writes that finish time on the order slip so every service behind it shares the same clock.',
+        codeLabel: 'Sample HTTP header forwarded from API Gateway -> Checkout Service:',
+        none: [
+          'The customer request enters with NO deadline header. If Payment hangs later, Checkout assumes it is allowed to wait forever (often 30–60 seconds).',
+          `POST /internal/checkout HTTP/1.1
+Host: checkout.internal
+X-Request-ID: req-7c4d2e10-88b1
+Idempotency-Key: order-9f3a81c2
+# Missing: X-Request-Deadline
+# Missing: X-Timeout-Budget-Ms`,
+          ['No finish time is passed down, so Checkout has no clue when the customer will give up.']
+        ],
+        perhop: [
+          'The gateway caps the total customer wait at 2.0 s, but does NOT tell Checkout or Payment how much time is left on the clock.',
+          `POST /internal/checkout HTTP/1.1
+Host: checkout.internal
+X-Request-ID: req-7c4d2e10-88b1
+Idempotency-Key: order-9f3a81c2
+# Gateway stops waiting at 2.0s locally (proxy_read_timeout 2s)`,
+          ['Protects the customer from spinning forever, but downstream services still don’t know the deadline.']
+        ],
+        deadline: [
+          'The gateway stamps ONE fixed finish line (X-Request-Deadline) and the starting budget (2000 ms).',
+          `POST /internal/checkout HTTP/1.1
+Host: checkout.internal
+X-Request-ID: req-7c4d2e10-88b1
+Idempotency-Key: order-9f3a81c2
+X-Request-Deadline: 2026-12-29T17:24:29.000Z
+X-Timeout-Budget-Ms: 2000
+grpc-timeout: 2000m`,
+          [
+            'X-Request-Deadline stays identical across every hop — it is the single finish line.',
+            'Idempotency-Key prevents double-charging if a timeout triggers a retry later.',
+            'X-Request-ID ties logs across Gateway, Checkout, and Payment together.'
+          ]
+        ]
+      },
+      client: {
+        title: 'Hop 2 — Checkout App (Splits & Shrinks the Budget)',
+        tag: 'Checkout Service',
+        analogy: 'Plain English: Checkout already spent 150 ms talking to Cart, Pricing, and Inventory. So when it calls Payment, it does NOT ask for a fresh 2 seconds — it only passes the 1850 ms left!',
+        codeLabel: 'Sample HTTP header forwarded from Checkout Service -> Payment Service:',
+        none: [
+          'Many HTTP libraries (like Python requests) have NO timeout by default. Checkout calls Payment with zero timer attached.',
+          `POST /internal/charge HTTP/1.1
+Host: payment.internal
+Idempotency-Key: order-9f3a81c2
+# Python example: requests.post(PAYMENT_URL)  <- waits forever!`,
+          ['One slow reply from Payment silently freezes a Checkout worker thread.']
+        ],
+        perhop: [
+          'Checkout splits its local 2.0 s timer into 3 mini-timers so a dead connection never eats the whole wait time.',
+          `POST /internal/charge HTTP/1.1
+Host: payment.internal
+Idempotency-Key: order-9f3a81c2
+# Client timers: pool=0.1s | connect=0.2s | read=1.7s`,
+          ['Pool wait (0.1s): grabbing a reusable wire.', 'Connect (0.2s): dialing Payment.', 'Read (1.7s): waiting for the answer.']
+        ],
+        deadline: [
+          'Checkout subtracts the 150 ms already spent and sends the remaining 1850 ms to Payment.',
+          `POST /internal/charge HTTP/1.1
+Host: payment.internal
+X-Request-ID: req-7c4d2e10-88b1
+Idempotency-Key: order-9f3a81c2
+X-Request-Deadline: 2026-12-29T17:24:29.000Z
+X-Timeout-Budget-Ms: 1850
+grpc-timeout: 1850m`,
+          [
+            'Notice X-Request-Deadline did NOT change — only X-Timeout-Budget-Ms shrank (2000 -> 1850).',
+            'If 0 ms are left before calling Payment, Checkout fails immediately without even making the call.'
+          ]
+        ]
+      },
+      socket: {
+        title: 'Hop 3 — OS Phone Line (Why the OS Is Inside Checkout)',
+        tag: 'Inside Checkout Server',
+        analogy: 'Plain English: Your Checkout app cannot touch the network cable directly. Every outgoing request goes through your computer’s Operating System (Linux/Windows) — the OS owns the "phone line" (called a socket) between Checkout and Payment.',
+        codeLabel: 'What happens inside the OS on the Checkout server:',
+        none: [
+          '1. Checkout asks the OS: "Send this HTTP call to Payment and give me the reply."\n2. Because there is NO alarm clock set, the OS puts the Checkout worker thread TO SLEEP while waiting on the network wire.\n3. Even if Payment takes 30 seconds, the worker stays asleep and cannot serve any other shopper.',
+          `Checkout App   -->  OS Socket (no alarm!)  -->  Payment (slow)
+[Worker #17]        [Sleeps until reply]        [Takes 30s...]
+Result: Worker #17 is trapped until Payment finally answers.`,
+          ['This is NOT a separate server — it is the Linux/Windows kernel running on the exact same machine as Checkout.']
+        ],
+        perhop: [
+          'Checkout tells the OS: "Set a 2-second alarm on this phone line." If Payment stays quiet for 2.0 s, the OS rings the alarm, wakes the Checkout worker up, and hands control back so it can serve the next customer.',
+          `Checkout App   -->  OS Socket (alarm: 2.0s) -->  Payment (slow)
+[Worker #17]        [Alarm rings at 2.0s!]
+                    OS wakes Worker #17 -> returns "504 Timeout"
+Result: Worker #17 is FREE again at t = 2.0s!`,
+          ['Without the OS alarm, your app cannot interrupt a frozen network read.', 'Downside in Per-Hop mode: Payment is NOT told we hung up, so it keeps running.']
+        ],
+        deadline: [
+          'At 2.0 s, the OS does TWO things at once: (1) wakes up the Checkout worker immediately, AND (2) sends a tiny "CANCEL — we left!" signal (HTTP/2 RST_STREAM) down the wire so Payment stops right away.',
+          `Checkout App   -->  OS Socket (alarm: 2.0s)  -->  Payment (slow)
+[Worker #17]        1. Wakes Worker #17 (FREE!)
+                    2. Sends "CANCEL / RST_STREAM" over the wire
+Result: Checkout is free AND Payment stops wasting CPU/DB locks.`,
+          ['Think of RST_STREAM as hanging up AND saying "Never mind, cancel the order!" before putting the phone down.']
+        ]
+      },
+      payment: {
+        title: 'Hop 4 — Payment Service (Stops Wasted Work)',
+        tag: 'Downstream Service',
+        analogy: 'Plain English: Once Checkout hangs up, Payment should stop cooking the order instead of charging the card for an empty counter.',
+        codeLabel: 'What Payment Service receives & checks:',
+        none: [
+          'Payment receives the request with no time limit and happily runs slow 4–30 second database locks while Checkout’s workers pile up behind it.',
+          `Incoming: POST /internal/charge (no deadline)
+Payment DB: SELECT * FROM charges FOR UPDATE;  // locks row 30s
+Status: Checkout shoppers are stuck in a growing queue.`,
+          ['Payment has zero awareness that Checkout is overloaded.']
+        ],
+        perhop: [
+          'Because Checkout only used a local timer, Payment NEVER learns that Checkout timed out at 2.0 s. It keeps running orphaned database queries in the background.',
+          `t = 2.0s: Checkout hangs up and shows user "Payment timed out"
+t = 4.0s: Payment finishes anyway and CHARGES the card!
+Result: Wasted CPU + angry customer wondering why they were charged.`,
+          ['Always pass Idempotency-Key and reconcile timed-out payments!']
+        ],
+        deadline: [
+          'Payment reads the incoming X-Timeout-Budget-Ms (1850 ms) AND listens for the OS cancel signal (RST_STREAM). When Checkout cancels, Payment aborts its database query immediately.',
+          `Incoming: X-Timeout-Budget-Ms: 1850
+Payment checks: if (requestCanceled || remainingMs <= 0) abort();
+t = 2.0s: Cancel signal arrives -> DB query aborted!`,
+          ['Zero orphaned compute.', 'Prevents slow cascading pileups inside the Payment database.']
+        ]
+      }
+    };
+
+    const state = {
+      mode: 'deadline',
+      timeoutSec: 2.0,
+      latencySec: 4.0,
+      selectedNode: 'gateway'
+    };
+
+    function syncSliderProgress(slider) {
+      const min = parseFloat(slider.min || '0');
+      const max = parseFloat(slider.max || '100');
+      const val = parseFloat(slider.value || '0');
+      const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+      slider.style.setProperty('--progress', `${pct}%`);
+    }
+
+    function saveVault(data) {
+      if (window.pageVault?.save) window.pageVault.save('viz.state', data).catch(() => {});
+    }
+
+    async function hydrateVault(apply, render) {
+      if (window.pageVault) {
+        const pull = async (rerender) => {
+          const s = await window.pageVault.load('viz.state');
+          if (s && typeof s === 'object' && !Array.isArray(s)) { apply(s); if (rerender) render(); }
+        };
+        window.pageVault.onRestore?.(() => { pull(true).catch(() => {}); });
+        try { await pull(false); } catch (_) {}
+      }
+      render();
+    }
+
+    function drawGrid() {
+      const g = document.getElementById('tl-grid');
+      g.replaceChildren();
+      const ns = 'http://www.w3.org/2000/svg';
+      for (let t = 0; t <= 10; t += 2) {
+        const x = 136 + (t / 10) * 528;
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', x);
+        line.setAttribute('y1', '128');
+        line.setAttribute('x2', x);
+        line.setAttribute('y2', '202');
+        line.setAttribute('stroke', 'var(--stroke-default)');
+        line.setAttribute('stroke-width', '1');
+        line.setAttribute('stroke-dasharray', '2 4');
+        g.appendChild(line);
+
+        const lbl = document.createElementNS(ns, 'text');
+        lbl.setAttribute('x', x);
+        lbl.setAttribute('y', '214');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.setAttribute('font-size', '12');
+        lbl.setAttribute('fill', 'var(--on-surface-variant)');
+        lbl.textContent = `${t}s`;
+        g.appendChild(lbl);
+      }
+    }
+
+    function render() {
+      drawGrid();
+      const isNone = state.mode === 'none';
+      const isDeadline = state.mode === 'deadline';
+      const lat = state.latencySec;
+      const bud = state.timeoutSec;
+      const timedOut = !isNone && lat > bud;
+      const held = isNone ? lat : Math.min(lat, bud);
+      const stuck = Math.min(100, Math.round(10 * held));
+      const waste = (!timedOut) ? 0 : (isDeadline ? 0 : Math.max(0, lat - bud));
+
+      document.querySelectorAll('.lumi-segmented-btn').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.mode === state.mode);
+      });
+
+      const inT = document.getElementById('in-timeout');
+      const inL = document.getElementById('in-latency');
+      inT.value = String(bud);
+      inL.value = String(lat);
+      inT.disabled = isNone;
+      syncSliderProgress(inT);
+      syncSliderProgress(inL);
+      document.getElementById('val-timeout').textContent = isNone ? 'Off (∞)' : `${bud.toFixed(1)} s`;
+      document.getElementById('val-latency').textContent = `${lat.toFixed(1)} s`;
+
+      document.getElementById('mode-pill').textContent =
+        isNone ? 'Unbounded wait (unsafe)' : (isDeadline ? 'Header + cancel signal' : 'Local alarm only');
+
+      const outcomeEl = document.getElementById('kpi-outcome');
+      const outcomeSub = document.getElementById('kpi-outcome-sub');
+      const outcomeCard = document.getElementById('kpi-outcome-card');
+      if (isNone) {
+        outcomeEl.textContent = lat >= 8 ? 'Queue Full' : 'Slow 200';
+        outcomeSub.textContent = 'No timeout guard';
+        outcomeCard.style.background = lat >= 8 ? 'var(--error-container)' : 'var(--surface-bright)';
+      } else if (timedOut) {
+        outcomeEl.textContent = '504 Timeout';
+        outcomeSub.textContent = 'Aborted cleanly';
+        outcomeCard.style.background = 'var(--error-container)';
+      } else {
+        outcomeEl.textContent = '200 OK';
+        outcomeSub.textContent = 'Within budget';
+        outcomeCard.style.background = 'var(--positive-container)';
+      }
+
+      document.getElementById('kpi-held').textContent = `${held.toFixed(1)} s`;
+      document.getElementById('kpi-held-sub').textContent = timedOut ? 'Freed on abort' : 'Freed on reply';
+      document.getElementById('kpi-workers').textContent = `${stuck} / 100`;
+      document.getElementById('kpi-waste').textContent = `${waste.toFixed(1)} s`;
+      document.getElementById('kpi-waste-sub').textContent =
+        !timedOut ? 'Zero wasted work' : (isDeadline ? 'Canceled via RST_STREAM' : 'Orphaned downstream');
+
+      document.getElementById('lbl-gw').textContent = isNone ? 'No header' : (isDeadline ? `Budget: ${Math.round(bud * 1000)}ms` : `Max ${bud.toFixed(1)}s`);
+      document.getElementById('lbl-client').textContent = isNone ? 'timeout: None' : (isDeadline ? `Left: ${Math.max(0, Math.round(bud * 1000) - 150)}ms` : `0.2s + ${(Math.max(0.2, bud - 0.3)).toFixed(1)}s`);
+      document.getElementById('lbl-socket').textContent = isNone ? 'No alarm' : (isDeadline ? 'Alarm + cancel' : 'Local alarm');
+      document.getElementById('lbl-pay').textContent = `Latency: ${lat.toFixed(1)}s`;
+
+      document.querySelectorAll('.node-group').forEach(g => {
+        const key = g.dataset.node;
+        const selected = key === state.selectedNode;
+        g.classList.toggle('is-selected', selected);
+        g.classList.toggle('is-error', (key === 'payment' && timedOut && !isDeadline));
+        const badge = g.querySelector('circle');
+        const num = g.querySelector('text');
+        if (badge && num) {
+          badge.setAttribute('fill', selected ? 'var(--primary)' : 'var(--surface-dim)');
+          badge.setAttribute('stroke', selected ? 'var(--surface-bright)' : 'var(--outline)');
+          num.setAttribute('fill', selected ? 'var(--surface-bright)' : 'var(--on-surface)');
+        }
+      });
+
+      document.querySelectorAll('.callout-card').forEach(c => {
+        c.classList.toggle('is-selected', c.dataset.node === state.selectedNode);
+      });
+
+      const px = s => Math.max(0, Math.min(528, (s / 10) * 528));
+      const poolW = px(Math.min(0.1, held));
+      const connW = px(Math.max(0, Math.min(0.2, held - 0.1)));
+      const readW = px(Math.max(0, held - 0.3));
+      const abortX = 136 + px(held);
+
+      document.getElementById('bar-pool').setAttribute('width', poolW);
+      document.getElementById('bar-conn').setAttribute('x', 136 + poolW);
+      document.getElementById('bar-conn').setAttribute('width', connW);
+      document.getElementById('bar-read').setAttribute('x', 136 + poolW + connW);
+      document.getElementById('bar-read').setAttribute('width', readW);
+
+      const barAbort = document.getElementById('bar-abort');
+      const dLine = document.getElementById('deadline-line');
+      const dText = document.getElementById('deadline-text');
+
+      if (!isNone) {
+        const dX = 136 + px(bud);
+        dLine.style.display = 'inline';
+        dLine.setAttribute('x1', dX);
+        dLine.setAttribute('x2', dX);
+        dText.style.display = 'inline';
+        dText.setAttribute('x', Math.max(176, Math.min(620, dX)));
+        dText.textContent = timedOut ? `Abort @ ${bud.toFixed(1)}s` : `Deadline ${bud.toFixed(1)}s`;
+        barAbort.style.display = timedOut ? 'inline' : 'none';
+        barAbort.setAttribute('x', abortX - 2);
+      } else {
+        dLine.style.display = 'none';
+        dText.style.display = 'none';
+        barAbort.style.display = 'none';
+      }
+
+      const payStart = 136 + px(Math.min(0.3, held));
+      const payActiveW = px(Math.max(0, (timedOut && isDeadline ? bud : lat) - 0.3));
+      document.getElementById('bar-pay-active').setAttribute('x', payStart);
+      document.getElementById('bar-pay-active').setAttribute('width', payActiveW);
+
+      const barWaste = document.getElementById('bar-pay-waste');
+      if (waste > 0) {
+        barWaste.style.display = 'inline';
+        barWaste.setAttribute('x', 136 + px(bud));
+        barWaste.setAttribute('width', px(waste));
+      } else {
+        barWaste.style.display = 'none';
+      }
+
+      const info = NODE_INFO[state.selectedNode] || NODE_INFO.socket;
+      const [desc, code, notes] = info[state.mode];
+      document.getElementById('detail-title').textContent = info.title;
+      document.getElementById('detail-file').textContent = info.tag;
+      document.getElementById('detail-analogy').textContent = info.analogy;
+      document.getElementById('detail-desc').textContent = desc;
+      document.getElementById('detail-code-label').textContent = info.codeLabel;
+      document.getElementById('detail-code').textContent = code;
+
+      const ul = document.getElementById('detail-notes');
+      ul.replaceChildren();
+      (notes || []).forEach(n => {
+        const li = document.createElement('li');
+        li.textContent = n;
+        ul.appendChild(li);
+      });
+    }
+
+    function selectNode(node) {
+      if (Object.prototype.hasOwnProperty.call(NODE_INFO, node)) {
+        state.selectedNode = node;
+        render();
+        saveVault(state);
+      }
+    }
+
+    document.querySelectorAll('.lumi-segmented-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        render();
+        saveVault(state);
+      });
+    });
+
+    document.querySelectorAll('.node-group, .callout-card').forEach(el => {
+      el.addEventListener('click', () => selectNode(el.dataset.node));
+    });
+
+    document.getElementById('in-timeout').addEventListener('input', e => {
+      state.timeoutSec = parseFloat(e.target.value);
+      render();
+      saveVault(state);
+    });
+
+    document.getElementById('in-latency').addEventListener('input', e => {
+      state.latencySec = parseFloat(e.target.value);
+      render();
+      saveVault(state);
+    });
+
+    hydrateVault(s => {
+      if (['none', 'perhop', 'deadline'].includes(s.mode)) state.mode = s.mode;
+      if (typeof s.timeoutSec === 'number' && Number.isFinite(s.timeoutSec)) state.timeoutSec = Math.max(0.5, Math.min(5.0, s.timeoutSec));
+      if (typeof s.latencySec === 'number' && Number.isFinite(s.latencySec)) state.latencySec = Math.max(0.5, Math.min(10.0, s.latencySec));
+      if (typeof s.selectedNode === 'string' && Object.prototype.hasOwnProperty.call(NODE_INFO, s.selectedNode)) state.selectedNode = s.selectedNode;
+    }, render);
+  </script>
+
+  <script>
+    (function syncMkDocsTheme() {
+      function applyParentTheme() {
+        try {
+          const scheme = window.parent?.document?.body?.getAttribute('data-md-color-scheme');
+          if (scheme === 'slate') document.documentElement.setAttribute('data-theme', 'dark');
+          else if (scheme) document.documentElement.setAttribute('data-theme', 'light');
+        } catch (_) {}
+      }
+      applyParentTheme();
+      try {
+        if (window.parent?.document?.body) {
+          new MutationObserver(applyParentTheme).observe(window.parent.document.body, {
+            attributes: true,
+            attributeFilter: ['data-md-color-scheme']
+          });
+        }
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>

@@ -39,6 +39,20 @@ Try moving the time slider below with **all three protections unchecked**, then 
 - **What Happens in the Simulator:** Checking **Timeout (2 s)** means every worker gives up on a slow Payment call after 2 seconds. At 10 customers/sec, at most **20 workers** (`10 × 2`) are ever waiting on Payment—leaving **80 workers free** for healthy traffic.
 - **Production Rule:** Always set explicit connect and read timeouts on every network client (never rely on infinite/default timeouts).
 
+#### Interactive Deep Dive: The 4 Layers of a Strict Timeout
+
+Click any of the four numbered hops below (**1. API Gateway**, **2. Checkout App**, **3. OS Phone Line**, **4. Payment Svc**) and switch between **No Timeout**, **Per-Hop 2s**, and **Deadline Prop** to inspect the exact HTTP headers and OS behavior:
+
+<iframe class="interactive-viz-frame" src="../../assets/interactive/strict_timeout_architecture.html" height="720" title="Interactive 4-Layer Strict Timeout Architecture with Real HTTP Headers"></iframe>
+
+- **Hop 1 — API Gateway (The Clock):** Stamps one fixed deadline (`X-Request-Deadline: 2026-12-29T17:24:29.000Z`) and starting budget (`X-Timeout-Budget-Ms: 2000`) as soon as the shopper's request enters.
+- **Hop 2 — Checkout App (The Split):** Breaks the budget into mini-timers (`pool=0.1s`, `connect=0.2s`, `read=1.7s`), subtracts the `150 ms` spent in Cart/Pricing/Inventory, and forwards **`X-Timeout-Budget-Ms: 1850`** to Payment.
+- **Hop 3 — OS Phone Line (The Brake — Inside the Checkout Server):** *Not* a separate microservice. It is the Linux/Windows kernel running on your Checkout server that owns the network socket (the "phone line"). Without a timer, the OS puts the worker thread to sleep until Payment replies. With **Deadline Prop**, the OS wakes the worker at `2.0 s` **and** sends `RST_STREAM` (`CANCEL`) down the wire.
+- **Hop 4 — Payment Service (The Listener):** Reads the remaining budget and aborts its slow database query as soon as the cancel signal arrives—avoiding orphaned CPU work and late charges.
+
+!!! tip "Always Pair Payment Timeouts with an `Idempotency-Key`"
+    A timeout means *"I don't know if Payment succeeded"*, **not** *"Payment failed"*. Always pass `Idempotency-Key: order-<id>` so retries or background reconciliation never double-charge the customer.
+
 ### 2. Circuit Breaker Pattern *(Stop Hammering a Struggling Service)*
 - **Everyday Analogy:** Your home's electrical breaker box—when a wire shorts, the breaker flips **Open** to cut power before the fire spreads.
 - **What Happens in the Simulator:** Checking **Circuit breaker** detects repeated Payment slowness/failures by `t = 3 s` and trips **Open** (`Calls paused`). Checkout stops sending new requests to Payment and tells shoppers immediately that payment is temporarily unavailable—giving Payment breathing room to recover.
